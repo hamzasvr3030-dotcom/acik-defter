@@ -1,0 +1,563 @@
+// Ayarlar, tasarım, yedekleme ve kilit ekranları.
+
+import * as Crypto from 'expo-crypto';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, Vibration, View } from 'react-native';
+import {
+  ISODate, MONTHS, daysInMonth, formatLong, parts, toISO, todayISO, weekDates, weekTitle,
+} from '../lib/dates';
+import {
+  Settings, Store, ThemeMode, addDaysRange, escapeHtml, exportBackup, importBackup,
+  itemsForDate, toCSV, updateEntry,
+} from '../lib/model';
+import { APP_NAME, APP_VERSION, BACKUP_FILE_PREFIX } from '../brand';
+import { useNav } from '../nav';
+import { cancelAllReminders, scheduleReminder } from '../notify';
+import { useStore } from '../store';
+import { DESIGNS, FONTS, FONT_SCALES, designColors, tx, useTheme } from '../theme';
+import {
+  Button, Icon, OptionRow, Screen, SectionTitle, SettingRow, Sheet, TopBar,
+} from '../ui';
+
+
+const THEME_LABEL: Record<ThemeMode, string> = {
+  system: 'Telefonla aynı',
+  light: 'Açık',
+  dark: 'Koyu',
+};
+
+const FIRST_DAYS: { value: Settings['firstDayOfWeek']; label: string }[] = [
+  { value: 1, label: 'Pazartesi' },
+  { value: 0, label: 'Pazar' },
+  { value: 6, label: 'Cumartesi' },
+];
+
+type Picker = 'theme' | 'font' | 'scale' | 'firstDay' | null;
+
+export async function hashPin(pin: string, salt: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
+}
+
+// ---------- Ayarlar ----------
+
+export function SettingsScreen() {
+  const t = useTheme();
+  const nav = useNav();
+  const { store, update } = useStore();
+  const s = store.settings;
+  const [picker, setPicker] = useState<Picker>(null);
+  const [bioReady, setBioReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const ok = (await LocalAuthentication.hasHardwareAsync()) &&
+          (await LocalAuthentication.isEnrolledAsync());
+        if (alive) setBioReady(ok);
+      } catch {
+        if (alive) setBioReady(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const set = (patch: Partial<Settings>) =>
+    update((st) => ({ ...st, settings: { ...st.settings, ...patch } }));
+
+  const togglePin = (on: boolean) => {
+    if (on) {
+      nav.push({ name: 'pin' });
+      return;
+    }
+    Alert.alert('Kilit kaldırılsın mı?', 'Uygulama artık şifre sormadan açılacak.', [
+      { text: 'Vazgeç', style: 'cancel' },
+      {
+        text: 'Kaldır', style: 'destructive',
+        onPress: () => set({ pinHash: null, pinSalt: null, biometric: false }),
+      },
+    ]);
+  };
+
+  const design = DESIGNS.find((d) => d.id === s.designId) ?? DESIGNS[0];
+  const font = FONTS.find((f) => f.id === s.fontId) ?? FONTS[0];
+  const scale = FONT_SCALES.find((f) => f.value === s.fontScale) ?? FONT_SCALES[1];
+  const firstDay = FIRST_DAYS.find((f) => f.value === s.firstDayOfWeek) ?? FIRST_DAYS[0];
+
+  return (
+    <Screen>
+      <TopBar title="Ayarlar" onBack={nav.pop} />
+      <ScrollView contentContainerStyle={{ paddingBottom: t.space[6] }}>
+        <SectionTitle>Görünüm</SectionTitle>
+        <SettingRow icon="contrast-outline" label="Tema" value={THEME_LABEL[s.theme]} onPress={() => setPicker('theme')} />
+        <SettingRow icon="color-palette-outline" label="Sayfa tasarımı" value={design.name} onPress={() => nav.push({ name: 'design' })} />
+        <SettingRow icon="text-outline" label="Yazı tipi" value={font.name} onPress={() => setPicker('font')} />
+        <SettingRow icon="resize-outline" label="Yazı boyutu" value={scale.name} onPress={() => setPicker('scale')} />
+
+        <SectionTitle>Takvim</SectionTitle>
+        <SettingRow icon="calendar-outline" label="Haftanın ilk günü" value={firstDay.label} onPress={() => setPicker('firstDay')} />
+        <SettingRow
+          icon="repeat"
+          label="Tekrarlayan kayıtlar"
+          value={store.recurrences.length ? String(store.recurrences.length) : undefined}
+          onPress={() => nav.push({ name: 'recurrences' })}
+        />
+
+        <SectionTitle>Güvenlik</SectionTitle>
+        <SettingRow
+          icon="lock-closed-outline"
+          label="Şifre ile kilitle"
+          hint="Uygulama açılırken 4 haneli şifre sorar"
+          toggle={!!s.pinHash}
+          onToggle={togglePin}
+        />
+        {s.pinHash && bioReady ? (
+          <SettingRow
+            icon="finger-print-outline"
+            label="Parmak izi veya yüz ile aç"
+            toggle={s.biometric}
+            onToggle={(v) => set({ biometric: v })}
+          />
+        ) : null}
+
+        <SectionTitle>Veri</SectionTitle>
+        <SettingRow
+          icon="cloud-download-outline"
+          label="Yedekleme ve dışa aktarma"
+          hint="Yedek dosyası, PDF, CSV"
+          onPress={() => nav.push({ name: 'backup' })}
+        />
+
+        <Text style={[tx(t, 'sm', t.c.muted), { textAlign: 'center', marginTop: t.space[6] }]}>
+          {APP_NAME} {APP_VERSION} · Verileriniz yalnızca bu telefonda durur.
+        </Text>
+      </ScrollView>
+
+      <Sheet visible={picker === 'theme'} onClose={() => setPicker(null)} title="Tema">
+        {(Object.keys(THEME_LABEL) as ThemeMode[]).map((m) => (
+          <OptionRow key={m} label={THEME_LABEL[m]} selected={s.theme === m}
+            onPress={() => { set({ theme: m }); setPicker(null); }} />
+        ))}
+      </Sheet>
+      <Sheet visible={picker === 'font'} onClose={() => setPicker(null)} title="Yazı tipi">
+        {FONTS.map((f) => (
+          <OptionRow key={f.id} label={f.name} selected={s.fontId === f.id}
+            onPress={() => { set({ fontId: f.id }); setPicker(null); }} />
+        ))}
+      </Sheet>
+      <Sheet visible={picker === 'scale'} onClose={() => setPicker(null)} title="Yazı boyutu">
+        {FONT_SCALES.map((f) => (
+          <OptionRow key={f.value} label={f.name} selected={s.fontScale === f.value}
+            onPress={() => { set({ fontScale: f.value }); setPicker(null); }} />
+        ))}
+      </Sheet>
+      <Sheet visible={picker === 'firstDay'} onClose={() => setPicker(null)} title="Haftanın ilk günü">
+        {FIRST_DAYS.map((f) => (
+          <OptionRow key={f.value} label={f.label} selected={s.firstDayOfWeek === f.value}
+            onPress={() => { set({ firstDayOfWeek: f.value }); setPicker(null); }} />
+        ))}
+      </Sheet>
+    </Screen>
+  );
+}
+
+// ---------- Tasarım ----------
+
+export function DesignScreen() {
+  const t = useTheme();
+  const nav = useNav();
+  const { store, update } = useStore();
+  return (
+    <Screen>
+      <TopBar title="Sayfa tasarımı" onBack={nav.pop} />
+      <ScrollView
+        contentContainerStyle={{
+          flexDirection: 'row', flexWrap: 'wrap', padding: t.space[3], gap: t.space[3],
+        }}
+      >
+        {DESIGNS.map((d) => {
+          const c = designColors(d.id, t.dark);
+          const on = store.settings.designId === d.id;
+          return (
+            <Pressable
+              key={d.id}
+              onPress={() => update((s) => ({ ...s, settings: { ...s.settings, designId: d.id } }))}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${d.name} tasarımı`}
+              style={{
+                width: '47%', borderRadius: t.radius.lg, overflow: 'hidden',
+                borderWidth: 2, borderColor: on ? t.c.accent : t.c.border,
+              }}
+            >
+              <View style={{ backgroundColor: c.bg, padding: t.space[3], gap: t.space[2] }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+                  <View
+                    style={{
+                      width: t.space[5], height: t.space[5], borderRadius: t.radius.pill,
+                      backgroundColor: c.accent,
+                    }}
+                  />
+                  <View style={{ flex: 1, height: t.space[2], borderRadius: t.radius.pill, backgroundColor: c.surface }} />
+                </View>
+                {[0, 1, 2].map((i) => (
+                  <View key={i} style={{ height: 1, backgroundColor: c.accent, opacity: 0.3 }} />
+                ))}
+              </View>
+              <View
+                style={{
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                  paddingHorizontal: t.space[3], minHeight: t.size.touch, backgroundColor: t.c.raised,
+                }}
+              >
+                <Text style={tx(t, 'base')}>{d.name}</Text>
+                {on ? <Icon name="checkmark-circle" color={t.c.accent} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+// ---------- Yedekleme ve dışa aktarma ----------
+
+function stamp(): string {
+  return todayISO();
+}
+
+async function shareText(name: string, text: string, mimeType: string) {
+  const file = new File(Paths.cache, name);
+  if (file.exists) file.delete();
+  file.create();
+  await file.write(text);
+  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: name });
+}
+
+function pdfHtml(store: Store, title: string, dates: ISODate[]): string {
+  const days = dates
+    .map((d) => {
+      const items = itemsForDate(store, d);
+      const rows = items.length
+        ? items
+            .map((i) => {
+              const mark = i.isTask ? (i.done ? '☑ ' : '☐ ') : '';
+              const meta = [i.reminderAt, i.rule ? '↻' : ''].filter(Boolean).join(' ');
+              return `<li>${mark}${escapeHtml(i.text)}${meta ? ` <span class="m">${escapeHtml(meta)}</span>` : ''}</li>`;
+            })
+            .join('')
+        : '<li class="e">&nbsp;</li>';
+      return `<section><h2>${escapeHtml(formatLong(d))}</h2><ul>${rows}</ul></section>`;
+    })
+    .join('');
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8">
+<style>
+  body{font-family:sans-serif;color:#222;margin:24px;font-size:12px}
+  h1{font-size:20px;margin:0 0 12px}
+  section{break-inside:avoid;margin-bottom:10px}
+  h2{font-size:12px;margin:0;padding:4px 0;border-bottom:1.5px solid #222}
+  ul{list-style:none;margin:0;padding:0}
+  li{padding:4px 0;border-bottom:1px solid #ccc;min-height:14px}
+  .m{color:#666;font-size:10px}
+</style></head><body><h1>${escapeHtml(title)}</h1>${days}</body></html>`;
+}
+
+export function BackupScreen() {
+  const t = useTheme();
+  const nav = useNav();
+  const { store, replace, update, loadError } = useStore();
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch {
+      Alert.alert('İşlem tamamlanamadı', 'Dosya oluşturulurken veya okunurken bir sorun oluştu.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const backup = () =>
+    run(() => shareText(`${BACKUP_FILE_PREFIX}-yedek-${stamp()}.json`, exportBackup(store, Date.now()), 'application/json'));
+
+  const csv = () => run(() => shareText(`${BACKUP_FILE_PREFIX}-${stamp()}.csv`, toCSV(store), 'text/csv'));
+
+  const pdf = (title: string, dates: ISODate[]) =>
+    run(async () => {
+      const { uri } = await Print.printToFileAsync({ html: pdfHtml(store, title, dates) });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title });
+    });
+
+  const pdfWeek = () => {
+    const dates = weekDates(nav.anchor, store.settings.firstDayOfWeek);
+    return pdf(`${weekTitle(dates)} · ${parts(dates[0]).d} – ${parts(dates[6]).d}`, dates);
+  };
+
+  const pdfMonth = () => {
+    const p = parts(nav.anchor);
+    return pdf(`${MONTHS[p.m - 1]} ${p.y}`, addDaysRange(toISO(p.y, p.m, 1), daysInMonth(p.y, p.m)));
+  };
+
+  /** Geri yüklenen kayıtların ileri tarihli hatırlatıcılarını yeniden kurar. */
+  const rescheduleAll = async (restored: Store) => {
+    await cancelAllReminders();
+    let lost = 0;
+    for (const e of restored.entries) {
+      if (!e.reminderAt) continue;
+      const res = await scheduleReminder(e.date, e.reminderAt, e.text);
+      if (res.ok) {
+        update((s) => updateEntry(s, e.id, { notificationId: res.id }, e.updatedAt));
+      } else if (res.reason !== 'past') {
+        lost++;
+        update((s) => updateEntry(s, e.id, { reminderAt: null, notificationId: null }, e.updatedAt));
+      }
+    }
+    return lost;
+  };
+
+  const restore = () =>
+    run(async () => {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled) return;
+      const text = await new File(picked.assets[0].uri).text();
+      const res = importBackup(text, store);
+      if (!res.ok) {
+        Alert.alert('Geri yüklenemedi', `${res.error} Mevcut verileriniz değişmedi.`);
+        return;
+      }
+      const n = res.store.entries.length + res.store.recurrences.length + res.store.notes.length;
+      Alert.alert(
+        'Yedek geri yüklensin mi?',
+        `Yedekte ${n} kayıt ve not var. Bu telefondaki mevcut veriler silinip yerine yedektekiler konacak.`,
+        [
+          { text: 'Vazgeç', style: 'cancel' },
+          {
+            text: 'Geri yükle', style: 'destructive',
+            onPress: () => {
+              replace(res.store);
+              void rescheduleAll(res.store).then((lost) => {
+                Alert.alert(
+                  'Yedek geri yüklendi',
+                  lost > 0
+                    ? `${lost} hatırlatıcı kurulamadı (bildirim izni kapalı olabilir).`
+                    : 'Verileriniz yerine kondu.',
+                );
+              });
+            },
+          },
+        ],
+      );
+    });
+
+  return (
+    <Screen>
+      <TopBar title="Yedekleme ve dışa aktarma" onBack={nav.pop} />
+      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }}>
+        {loadError ? (
+          <Text style={tx(t, 'base', t.c.danger)}>
+            Kayıtlı veriler okunamadı. Elinizde bir yedek varsa geri yükleyebilirsiniz.
+          </Text>
+        ) : null}
+        <Text style={tx(t, 'lg')}>Yedek</Text>
+        <Text style={tx(t, 'base', t.c.muted)}>
+          Verileriniz yalnızca bu telefonda durur. Telefon değiştirirken veya uygulamayı silmeden
+          önce bir yedek dosyası alıp güvendiğiniz bir yere kaydedin. Şifre kilidi yedeğe dahil değildir.
+        </Text>
+        <Button label="Yedek dosyası oluştur" icon="download-outline" onPress={backup} disabled={busy} />
+        <Button label="Yedekten geri yükle" icon="refresh-outline" variant="secondary" onPress={restore} disabled={busy} />
+
+        <Text style={[tx(t, 'lg'), { marginTop: t.space[4] }]}>Dışa aktar</Text>
+        <Text style={tx(t, 'base', t.c.muted)}>
+          Yazdırmak veya başka bir programda açmak için. PDF, hafta sayfasında açık olan haftayı ve ayı kullanır.
+        </Text>
+        <Button label="Açık haftayı PDF yap" icon="document-outline" variant="secondary" onPress={pdfWeek} disabled={busy} />
+        <Button label="Açık ayı PDF yap" icon="documents-outline" variant="secondary" onPress={pdfMonth} disabled={busy} />
+        <Button label="Tüm kayıtları CSV yap" icon="grid-outline" variant="secondary" onPress={csv} disabled={busy} />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+// ---------- Şifre ----------
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+const PIN_LENGTH = 4;
+
+function PinPad({
+  title, hint, error, value, onChange, footer,
+}: {
+  title: string; hint?: string; error?: string | null; value: string;
+  onChange: (v: string) => void; footer?: React.ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: t.space[4], padding: t.space[5] }}>
+      <Icon name="lock-closed" size={t.space[6]} color={t.c.accent} />
+      <Text accessibilityRole="header" style={[tx(t, 'xl'), { textAlign: 'center' }]}>{title}</Text>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={[tx(t, 'base', error ? t.c.danger : t.c.muted), { textAlign: 'center', minHeight: t.space[6] }]}
+      >
+        {error ?? hint ?? ''}
+      </Text>
+      <View
+        style={{ flexDirection: 'row', gap: t.space[4] }}
+        accessibilityLabel={`${value.length} / ${PIN_LENGTH} hane girildi`}
+      >
+        {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+          <View
+            key={i}
+            style={{
+              width: t.space[4], height: t.space[4], borderRadius: t.radius.pill,
+              borderWidth: 2, borderColor: error ? t.c.danger : t.c.accent,
+              backgroundColor: i < value.length ? (error ? t.c.danger : t.c.accent) : 'transparent',
+            }}
+          />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: t.space[7] * 5, justifyContent: 'center' }}>
+        {KEYS.map((k, i) => (
+          <Pressable
+            key={i}
+            disabled={k === ''}
+            onPress={() => {
+              if (k === 'del') onChange(value.slice(0, -1));
+              else if (value.length < PIN_LENGTH) onChange(value + k);
+            }}
+            accessibilityRole={k === '' ? undefined : 'button'}
+            accessibilityLabel={k === 'del' ? 'Sil' : k || undefined}
+            style={({ pressed }) => ({
+              width: '33.33%', height: t.space[7] + t.space[3],
+              alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1,
+            })}
+          >
+            {k === 'del' ? (
+              <Icon name="backspace-outline" color={t.c.text} size={t.space[5] + t.space[1]} />
+            ) : (
+              <Text style={tx(t, 'xl')}>{k}</Text>
+            )}
+          </Pressable>
+        ))}
+      </View>
+      {footer}
+    </View>
+  );
+}
+
+/** Yeni şifre belirleme: gir, tekrar gir. */
+export function PinSetScreen() {
+  const nav = useNav();
+  const { update } = useStore();
+  const [first, setFirst] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const onChange = (v: string) => {
+    setError(null);
+    setValue(v);
+    if (v.length < PIN_LENGTH) return;
+    if (first === null) {
+      setFirst(v);
+      setValue('');
+      return;
+    }
+    if (v !== first) {
+      Vibration.vibrate(80);
+      setError('Şifreler uyuşmadı. Baştan girin.');
+      setFirst(null);
+      setValue('');
+      return;
+    }
+    const salt = Crypto.randomUUID();
+    void hashPin(v, salt).then((hash) => {
+      update((s) => ({ ...s, settings: { ...s.settings, pinHash: hash, pinSalt: salt } }));
+      nav.pop();
+    });
+  };
+
+  return (
+    <Screen>
+      <TopBar title="Şifre belirle" onBack={nav.pop} />
+      <PinPad
+        title={first === null ? 'Yeni şifrenizi girin' : 'Şifreyi tekrar girin'}
+        hint="Şifreyi unutursanız kurtarma yolu yoktur; önce bir yedek almanız iyi olur."
+        error={error}
+        value={value}
+        onChange={onChange}
+      />
+    </Screen>
+  );
+}
+
+/** Açılışta ve uygulamaya dönüşte gösterilen kilit. */
+export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
+  const { store } = useStore();
+  const { pinHash, pinSalt, biometric } = store.settings;
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const tryBiometric = async () => {
+    try {
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: `${APP_NAME} kilidini aç`,
+        cancelLabel: 'Şifre gir',
+        disableDeviceFallback: true,
+      });
+      if (res.success) onUnlock();
+    } catch {
+      // Şifreyle devam edilir.
+    }
+  };
+
+  useEffect(() => {
+    if (biometric) void tryBiometric();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onChange = (v: string) => {
+    setError(null);
+    setValue(v);
+    if (v.length < PIN_LENGTH) return;
+    void hashPin(v, pinSalt ?? '').then((hash) => {
+      if (hash === pinHash) {
+        onUnlock();
+      } else {
+        Vibration.vibrate(80);
+        setError('Şifre yanlış. Tekrar deneyin.');
+        setValue('');
+      }
+    });
+  };
+
+  return (
+    <Screen>
+      <PinPad
+        title={APP_NAME}
+        hint="Şifrenizi girin"
+        error={error}
+        value={value}
+        onChange={onChange}
+        footer={
+          biometric ? (
+            <Button label="Parmak izi veya yüz ile aç" icon="finger-print" variant="secondary" onPress={() => void tryBiometric()} />
+          ) : null
+        }
+      />
+    </Screen>
+  );
+}
+

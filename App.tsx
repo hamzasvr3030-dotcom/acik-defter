@@ -1,0 +1,197 @@
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert, AppState, BackHandler, Pressable, StyleSheet, Text, View, useColorScheme,
+} from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ISODate, todayISO } from './src/lib/dates';
+import { Nav, NavContext, Route, Tab } from './src/nav';
+import { initNotifications } from './src/notify';
+import { DayView } from './src/screens/DayView';
+import {
+  MonthScreen, NoteScreen, NotesScreen, RecurrencesScreen, SearchScreen, WeekNoteScreen,
+} from './src/screens/MainScreens';
+import {
+  BackupScreen, DesignScreen, LockScreen, PinSetScreen, SettingsScreen,
+} from './src/screens/SettingsScreens';
+import { WeekScreen } from './src/screens/WeekScreen';
+import { StoreProvider, useStore } from './src/store';
+import { ThemeContext, makeTheme, tx, useTheme } from './src/theme';
+import { Icon, IconName } from './src/ui';
+
+initNotifications();
+
+const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
+  { id: 'week', label: 'Hafta', icon: 'book-outline', iconOn: 'book' },
+  { id: 'today', label: 'Bugün', icon: 'today-outline', iconOn: 'today' },
+  { id: 'month', label: 'Ay', icon: 'calendar-outline', iconOn: 'calendar' },
+  { id: 'notes', label: 'Notlar', icon: 'document-text-outline', iconOn: 'document-text' },
+];
+
+function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: 'row', backgroundColor: t.c.surface, paddingBottom: insets.bottom,
+        borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border,
+      }}
+    >
+      {TABS.map((x) => {
+        const on = x.id === tab;
+        return (
+          <Pressable
+            key={x.id}
+            onPress={() => onChange(x.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={x.label}
+            style={{ flex: 1, height: t.size.tab, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name={on ? x.iconOn : x.icon} color={on ? t.c.accent : t.c.muted} />
+            <Text style={[tx(t, 'xs', on ? t.c.accent : t.c.muted), { marginTop: 2 }]}>{x.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Root() {
+  const { store, loadError } = useStore();
+  const systemDark = useColorScheme() === 'dark';
+  const theme = useMemo(() => makeTheme(store.settings, systemDark), [store.settings, systemDark]);
+
+  const [tab, setTab] = useState<Tab>('week');
+  const [stack, setStack] = useState<Route[]>([]);
+  const [anchor, setAnchor] = useState<ISODate>(todayISO());
+  const [today, setToday] = useState<ISODate>(todayISO());
+  const hasPin = !!store.settings.pinHash;
+  const [locked, setLocked] = useState(hasPin);
+  const hasPinRef = useRef(hasPin);
+  hasPinRef.current = hasPin;
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(theme.c.bg);
+  }, [theme.c.bg]);
+
+  useEffect(() => {
+    if (loadError) {
+      Alert.alert(
+        'Kayıtlı veriler okunamadı',
+        'Uygulama boş açıldı ve eski verinin üzerine yazılmayacak. Elinizde bir yedek varsa Ayarlar > Yedekleme bölümünden geri yükleyebilirsiniz.',
+      );
+    }
+  }, [loadError]);
+
+  // Arka plana geçince kilitle; öne gelince "bugün"ü tazele.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && hasPinRef.current) setLocked(true);
+      if (state === 'active') setToday(todayISO());
+    });
+    return () => sub.remove();
+  }, []);
+
+  const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const showWeek = useCallback((d: ISODate) => {
+    setAnchor(d);
+    setStack([]);
+    setTab('week');
+  }, []);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (locked) return false;
+      if (stack.length > 0) {
+        pop();
+        return true;
+      }
+      if (tab !== 'week') {
+        setTab('week');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [locked, stack.length, tab, pop]);
+
+  const nav: Nav = useMemo(
+    () => ({ tab, setTab, push, pop, anchor, setAnchor, showWeek }),
+    [tab, push, pop, anchor, showWeek],
+  );
+
+  const top = stack[stack.length - 1];
+
+  let screen: React.ReactNode;
+  if (locked && hasPin) {
+    screen = <LockScreen onUnlock={() => setLocked(false)} />;
+  } else if (top) {
+    switch (top.name) {
+      case 'day':
+        screen = <DayView key={top.date} date={top.date} onBack={pop} />;
+        break;
+      case 'weeknote':
+        screen = <WeekNoteScreen weekKey={top.key} title={top.title} />;
+        break;
+      case 'note':
+        screen = <NoteScreen key={top.id} id={top.id} />;
+        break;
+      case 'search':
+        screen = <SearchScreen />;
+        break;
+      case 'settings':
+        screen = <SettingsScreen />;
+        break;
+      case 'recurrences':
+        screen = <RecurrencesScreen />;
+        break;
+      case 'backup':
+        screen = <BackupScreen />;
+        break;
+      case 'design':
+        screen = <DesignScreen />;
+        break;
+      case 'pin':
+        screen = <PinSetScreen />;
+        break;
+    }
+  } else {
+    screen = (
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
+          {tab === 'week' ? <WeekScreen /> : null}
+          {tab === 'today' ? <DayView key={today} date={today} title="Bugün" showSort /> : null}
+          {tab === 'month' ? <MonthScreen /> : null}
+          {tab === 'notes' ? <NotesScreen /> : null}
+        </View>
+        <TabBar tab={tab} onChange={setTab} />
+      </View>
+    );
+  }
+
+  return (
+    <ThemeContext.Provider value={theme}>
+      <NavContext.Provider value={nav}>
+        <View style={{ flex: 1, backgroundColor: theme.c.bg }}>
+          <StatusBar style={theme.dark ? 'light' : 'dark'} />
+          {screen}
+        </View>
+      </NavContext.Provider>
+    </ThemeContext.Provider>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <Root />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}
