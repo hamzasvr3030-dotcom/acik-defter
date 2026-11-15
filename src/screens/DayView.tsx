@@ -35,7 +35,13 @@ export function DayView({
   const t = useTheme();
   const { store, update } = useStore();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const [text, setText] = useState('');
+  const [text, setTextState] = useState('');
+  // Aynı anda gelen iki dokunuş aynı metni iki kez eklemesin diye güncel metin ref'te tutulur.
+  const textRef = useRef('');
+  const setText = (v: string) => {
+    textRef.current = v;
+    setTextState(v);
+  };
   const [editing, setEditing] = useState<Item | null>(null);
   const [active, setActive] = useState<Item | null>(null);
   const [mode, setMode] = useState<SheetMode>('actions');
@@ -74,7 +80,7 @@ export function DayView({
   };
 
   const submit = () => {
-    const clean = text.trim();
+    const clean = textRef.current.trim();
     if (editing) {
       if (!clean) {
         cancelEdit();

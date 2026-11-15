@@ -42,3 +42,4 @@ yarn-error.*
 
 # derleme günlükleri
 build-*.log
+dist-web/

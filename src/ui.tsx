@@ -174,8 +174,7 @@ export function SettingRow({
           onValueChange={onToggle}
           trackColor={{ true: t.c.accent, false: t.c.border }}
           thumbColor={t.c.raised}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
+          accessibilityLabel={label}
         />
       ) : onPress && !danger ? (
         <Icon name="chevron-forward" size={18} />
