@@ -1,18 +1,39 @@
-// Android kök projesine NDK sürümünü yazar; expo-root-project eklentisi
-// ext.ndkVersion önceden tanımlıysa varsayılan sürümü indirmeye kalkmaz.
-const { withProjectBuildGradle } = require('expo/config-plugins');
+// Android yerel derleme araçlarının sürümlerini sabitler.
+// - ndkVersion: expo-root-project, ext.ndkVersion tanımlıysa varsayılan sürümü indirmez.
+// - cmakeVersion: CMake 3.31 ile gelen Ninja 1.12, Windows'ta 260 karakterden uzun
+//   dosya yollarını destekler (LongPathsEnabled açık olmalı). 3.22'deki Ninja 1.10 desteklemez.
+const { withAppBuildGradle, withProjectBuildGradle } = require('expo/config-plugins');
 
-module.exports = function withNdkVersion(config, ndkVersion) {
-  return withProjectBuildGradle(config, (cfg) => {
-    const marker = '// with-ndk-version';
+const MARK = '// with-native-toolchain';
+
+module.exports = function withNativeToolchain(config, opts) {
+  const { ndkVersion, cmakeVersion } =
+    typeof opts === 'string' ? { ndkVersion: opts, cmakeVersion: null } : opts;
+
+  config = withProjectBuildGradle(config, (cfg) => {
     let src = cfg.modResults.contents;
-    if (!src.includes(marker)) {
+    if (ndkVersion && !src.includes(MARK)) {
       src = src.replace(
         'apply plugin: "expo-root-project"',
-        `ext.ndkVersion = "${ndkVersion}" ${marker}\napply plugin: "expo-root-project"`,
+        `ext.ndkVersion = "${ndkVersion}" ${MARK}\napply plugin: "expo-root-project"`,
       );
     }
     cfg.modResults.contents = src;
     return cfg;
   });
+
+  if (cmakeVersion) {
+    config = withAppBuildGradle(config, (cfg) => {
+      let src = cfg.modResults.contents;
+      if (!src.includes(MARK)) {
+        src = src.replace(
+          /\nandroid \{\n/,
+          `\nandroid {\n    externalNativeBuild { cmake { version "${cmakeVersion}" } } ${MARK}\n`,
+        );
+      }
+      cfg.modResults.contents = src;
+      return cfg;
+    });
+  }
+  return config;
 };

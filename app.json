@@ -64,7 +64,10 @@
       ],
       [
         "./plugins/with-ndk-version",
-        "27.2.12479018"
+        {
+          "ndkVersion": "27.2.12479018",
+          "cmakeVersion": "3.31.6"
+        }
       ]
     ],
     "backgroundColor": "#FBF7EF"
