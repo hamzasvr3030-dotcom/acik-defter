@@ -1,0 +1,6 @@
+{
+  "name": "Açık Defter",
+  "avoid": ["Weekly Planner", "WeeklyPlanner", "Week Planner", "Week Plan", "weekplan", "Hafta planı", "Hafta Defteri", "Digital Legal Tech", "Fruitware", "Planny"],
+  "domains": ["weekplan.pro", "fruitware.ru", "weeklyplannerapp"],
+  "colors": []
+}

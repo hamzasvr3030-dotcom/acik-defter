@@ -19,7 +19,7 @@ Sınırlar:
 | 6 | Güncelleme veya telefon değişiminde kayıtların silinmesi | 14 | 1,6 |
 
 Örnek alıntılar (birebir, bağlantılı):
-- "My scheduled items cannot be seen past 2 weeks unless you pay!" — https://itunes.apple.com/us/review?id=1187285712&type=Purple%20Software (2026-07-26, 1★)
+- "My scheduled items cannot be seen past 2 weeks unless you pay!" — https://itunes.apple.com/us/review?id=1187285712&type=Purple%20Software#review-14351592010 (2026-07-26, 1★)
 - "I can no longer do anything on days that have recurring events." — https://itunes.apple.com/us/review?id=1187285712&type=Purple%20Software#review-14186367074 (1★)
 - "Yazilanlar siliniyor" — https://itunes.apple.com/tr/review?id=1187285712&type=Purple%20Software#review-13886388829 (1★)
 

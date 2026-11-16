@@ -1,0 +1,16 @@
+{
+  "avoid": [
+    "Weekly Planner",
+    "Week Planner",
+    "Week Plan",
+    "weekplan",
+    "Hafta planı",
+    "Digital Legal Tech",
+    "Planny"
+  ],
+  "google_play": {
+    "title": "Açık Defter: Haftalık Ajanda",
+    "short_description": "Kâğıt ajanda gibi haftalık defter. Her şey ücretsiz, verin telefonunda.",
+    "full_description": "Açık Defter, haftanızı kâğıt ajanda gibi tek sayfada gösterir. Bir güne dokunun, yazın; sayfayı kaydırıp diğer haftaya geçin.\n\nHiçbir şey kilitli değil:\n- İstediğiniz kadar ileri tarihe yazın, geçmiş kayıtlarınızı her zaman okuyun ve düzeltin\n- Abonelik yok, reklam yok, hesap açmak yok\n- Tüm özellikler ücretsiz\n\nNeler var:\n- Haftalık sayfa, gün, bugün ve ay görünümleri\n- Görev işaretleri ve \"1 / 3 görev tamam\" sayacı\n- Her gün, her hafta, her ay, her yıl tekrarlayan kayıtlar\n- Saatli hatırlatıcı bildirimleri\n- \"14:30 Toplantı\" gibi saatle başlayan kayıtlar kendiliğinden saat sırasına dizilir\n- Notlar, madde işaretli ve numaralı listeler, haftalık not alanı\n- Türkçe harfleri doğru tanıyan arama\n- Altı sayfa tasarımı, açık ve koyu tema, üç yazı tipi, dört yazı boyutu\n- Şifre ve parmak izi kilidi\n\nVerileriniz sizin:\n- Hiçbir şey sunucuya gönderilmez; kayıtlar yalnızca telefonunuzda durur\n- Tek dokunuşla yedek dosyası alın, yeni telefona geri yükleyin\n- Haftayı veya ayı PDF olarak yazdırın, tüm kayıtları CSV olarak dışa aktarın"
+  }
+}
