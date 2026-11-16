@@ -43,6 +43,12 @@ export async function hashPin(pin: string, salt: string): Promise<string> {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
 }
 
+function backupHint(last: number | null): string {
+  if (!last) return 'Henüz yedek alınmadı';
+  const days = Math.floor((Date.now() - last) / 86400000);
+  return days <= 0 ? 'Son yedek: bugün' : `Son yedek: ${days} gün önce`;
+}
+
 // ---------- Ayarlar ----------
 
 export function SettingsScreen() {
@@ -104,6 +110,13 @@ export function SettingsScreen() {
         <SectionTitle>Takvim</SectionTitle>
         <SettingRow icon="calendar-outline" label="Haftanın ilk günü" value={firstDay.label} onPress={() => setPicker('firstDay')} />
         <SettingRow
+          icon="time-outline"
+          label="Saate göre sırala"
+          hint="“14:30 Toplantı” gibi saatle başlayan kayıtlar gün içinde saat sırasına dizilir"
+          toggle={s.autoTimeSort}
+          onToggle={(v) => set({ autoTimeSort: v })}
+        />
+        <SettingRow
           icon="repeat"
           label="Tekrarlayan kayıtlar"
           value={store.recurrences.length ? String(store.recurrences.length) : undefined}
@@ -131,12 +144,12 @@ export function SettingsScreen() {
         <SettingRow
           icon="cloud-download-outline"
           label="Yedekleme ve dışa aktarma"
-          hint="Yedek dosyası, PDF, CSV"
+          hint={backupHint(s.lastBackupAt)}
           onPress={() => nav.push({ name: 'backup' })}
         />
 
         <Text style={[tx(t, 'sm', t.c.muted), { textAlign: 'center', marginTop: t.space[6] }]}>
-          {APP_NAME} {APP_VERSION} · Verileriniz yalnızca bu telefonda durur.
+          {`${APP_NAME} ${APP_VERSION}\nTüm özellikler ücretsiz. Abonelik, reklam ve kilitli tarih yok.\nVerileriniz yalnızca bu telefonda durur.`}
         </Text>
       </ScrollView>
 
@@ -289,7 +302,10 @@ export function BackupScreen() {
   };
 
   const backup = () =>
-    run(() => shareText(`${BACKUP_FILE_PREFIX}-yedek-${stamp()}.json`, exportBackup(store, Date.now()), 'application/json'));
+    run(async () => {
+      await shareText(`${BACKUP_FILE_PREFIX}-yedek-${stamp()}.json`, exportBackup(store, Date.now()), 'application/json');
+      update((st) => ({ ...st, settings: { ...st.settings, lastBackupAt: Date.now() } }));
+    });
 
   const csv = () => run(() => shareText(`${BACKUP_FILE_PREFIX}-${stamp()}.csv`, toCSV(store), 'text/csv'));
 
@@ -373,6 +389,7 @@ export function BackupScreen() {
           </Text>
         ) : null}
         <Text style={tx(t, 'lg')}>Yedek</Text>
+        <Text style={[tx(t, 'base'), { fontWeight: '600' }]}>{backupHint(store.settings.lastBackupAt)}</Text>
         <Text style={tx(t, 'base', t.c.muted)}>
           Verileriniz yalnızca bu telefonda durur. Telefon değiştirirken veya uygulamayı silmeden
           önce bir yedek dosyası alıp güvendiğiniz bir yere kaydedin. Şifre kilidi yedeğe dahil değildir.

@@ -48,6 +48,9 @@ export interface Settings {
   pinHash: string | null;
   pinSalt: string | null;
   biometric: boolean;
+  /** Saatle başlayan kayıtları gün içinde saate göre dizer. */
+  autoTimeSort: boolean;
+  lastBackupAt: number | null;
 }
 
 export interface Store {
@@ -68,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pinHash: null,
   pinSalt: null,
   biometric: false,
+  autoTimeSort: true,
+  lastBackupAt: null,
 };
 
 export function emptyStore(): Store {
@@ -129,7 +134,44 @@ export interface Item {
   rule: Rule | null;
 }
 
+/**
+ * Kaydın gün içindeki saati, dakika olarak: metnin başındaki "9:30" / "09.30"
+ * ya da hatırlatıcı saati. Saat yoksa null.
+ */
+export function timeOf(item: Pick<Item, 'text' | 'reminderAt'>): number | null {
+  const m = /^\s*(\d{1,2})[:.](\d{2})(?!\d)/.exec(item.text);
+  if (m) {
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h < 24 && min < 60) return h * 60 + min;
+  }
+  if (item.reminderAt) {
+    const [h, min] = item.reminderAt.split(':').map(Number);
+    return h * 60 + min;
+  }
+  return null;
+}
+
+/** Saatli kayıtlar saat sırasıyla üstte, saatsizler yazıldıkları sırayla altta. */
+export function sortByTime(items: Item[]): Item[] {
+  const timed: { item: Item; t: number; i: number }[] = [];
+  const rest: Item[] = [];
+  items.forEach((item, i) => {
+    const t = timeOf(item);
+    if (t === null) rest.push(item);
+    else timed.push({ item, t, i });
+  });
+  if (timed.length === 0) return items;
+  timed.sort((a, b) => a.t - b.t || a.i - b.i);
+  return [...timed.map((x) => x.item), ...rest];
+}
+
 export function itemsForDate(store: Store, date: ISODate): Item[] {
+  const out = itemsInWrittenOrder(store, date);
+  return store.settings.autoTimeSort ? sortByTime(out) : out;
+}
+
+function itemsInWrittenOrder(store: Store, date: ISODate): Item[] {
   const out: Item[] = store.entries
     .filter((e) => e.date === date)
     .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
@@ -444,6 +486,8 @@ export function importBackup(
     fontScale: typeof inS.fontScale === 'number' && inS.fontScale >= 0.8 && inS.fontScale <= 1.5
       ? inS.fontScale : cur.fontScale,
     pinHash: cur.pinHash, pinSalt: cur.pinSalt, biometric: cur.biometric,
+    autoTimeSort: typeof inS.autoTimeSort === 'boolean' ? inS.autoTimeSort : cur.autoTimeSort,
+    lastBackupAt: cur.lastBackupAt,
   };
   return { ok: true, store: { version: 1, entries, recurrences, notes, weekNotes, settings } };
 }

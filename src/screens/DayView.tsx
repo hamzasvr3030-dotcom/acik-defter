@@ -20,7 +20,7 @@ type SheetMode = 'actions' | 'repeat' | 'time';
 type Sort = 'order' | 'open' | 'az';
 
 const SORT_LABEL: Record<Sort, string> = {
-  order: 'Yazıldığı sıra',
+  order: 'Varsayılan sıra',
   open: 'Yapılacaklar önce',
   az: 'A’dan Z’ye',
 };

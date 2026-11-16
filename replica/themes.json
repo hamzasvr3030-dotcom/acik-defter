@@ -1,0 +1,226 @@
+{
+ "_about": "Themes reviews.py sorts feedback into. Patterns are Python regular expressions, matched case-insensitively against the review text. kind is complaint (something users hate) or request (something users want that is missing). Edit freely: add the app category's own words (for a booking app: double booking, time zone, no-show).",
+ "request_patterns": [
+  "\\bi wish\\b",
+  "\\bplease add\\b",
+  "\\bwould be (nice|great|good|helpful)\\b",
+  "\\bwould love\\b",
+  "\\bneeds? (a|an|the|to|more)\\b",
+  "\\bno way to\\b",
+  "\\bthere'?s no (way|option)\\b",
+  "\\b(can'?t|cannot|unable to) (even )?(add|change|edit|set|choose|export|import|customi[sz]e|connect|undo|delete|turn off)\\b",
+  "\\b(missing|lacks|lacking)\\b",
+  "\\bdoesn'?t (have|support|let|allow)\\b",
+  "\\bif only\\b",
+  "\\bfeature request\\b",
+  "\\bwhy (can'?t|isn'?t|doesn'?t)\\b"
+ ],
+ "themes": [
+  {
+   "id": "paywall-lock",
+   "label": "Güncellemeyle gelen ödeme duvarı: 1-2 haftadan ötesi ve eski kayıtlar kilitli",
+   "kind": "complaint",
+   "patterns": [
+    "\\bread.?only\\b",
+    "\\bblur",
+    "\\btwo weeks\\b",
+    "\\b2 weeks\\b",
+    "\\bpast (entries|notes|weeks|days|information)\\b",
+    "размыт",
+    "блюр",
+    "на (две|2|одну) недел",
+    "платн",
+    "подписк",
+    "премиум",
+    "\\bücretli\\b",
+    "\\bpremium\\b",
+    "\\bparalı\\b",
+    "\\babonelik\\b",
+    "\\bsatın al",
+    "\\bforc(ed|es|ing) (me |you )?to (pay|go premium|upgrade)",
+    "\\bhave to pay\\b",
+    "\\bpay to\\b"
+   ]
+  },
+  {
+   "id": "lifetime-broken",
+   "label": "Ömür boyu PRO alanlardan yeniden ücret istenmesi",
+   "kind": "complaint",
+   "patterns": [
+    "\\blifetime\\b",
+    "навсегда",
+    "\\bpaid for (the )?pro\\b",
+    "\\bbought (the )?pro\\b",
+    "\\bömür boyu\\b",
+    "\\bpro (sürüm|version)\\b.*\\b(premium)\\b",
+    "купил[аи]? (про|pro|подписку|пакет)"
+   ]
+  },
+  {
+   "id": "data-loss",
+   "label": "Veri kaybı: güncelleme veya telefon değişiminde kayıtların silinmesi",
+   "kind": "complaint",
+   "patterns": [
+    "\\b(lost|lose|erased|deleted|disappeared|wiped|gone)\\b.{0,40}\\b(notes?|data|entries|events|everything|all)\\b",
+    "\\b(notes?|data|entries|events|everything)\\b.{0,40}\\b(lost|erased|deleted|disappeared|wiped|gone)\\b",
+    "\\bsilin",
+    "\\bkayboldu",
+    "\\bgitti\\b",
+    "пропал",
+    "удалил(ись|о)",
+    "se borrar"
+   ]
+  },
+  {
+   "id": "sync",
+   "label": "Cihazlar arası eşitleme çalışmıyor veya elle yapılıyor",
+   "kind": "complaint",
+   "patterns": [
+    "\\bsyn(c|ch|cing|chroni[sz])",
+    "\\bicloud\\b",
+    "\\bbackup\\b",
+    "\\brestore\\b",
+    "\\bboth devices\\b",
+    "\\bipad\\b.{0,40}\\biphone\\b",
+    "синхрониз",
+    "\\bsenkron",
+    "\\beşitle",
+    "\\byedek"
+   ]
+  },
+  {
+   "id": "support-silent",
+   "label": "Destekten yanıt alınamıyor",
+   "kind": "complaint",
+   "patterns": [
+    "\\bno (response|reply|answer)\\b",
+    "\\bcustomer service\\b",
+    "\\bsupport\\b",
+    "\\bhaven'?t heard\\b",
+    "\\breach(ed|ing)? out\\b",
+    "поддержк",
+    "\\bdestek\\b",
+    "\\bcevap (yok|vermi)"
+   ]
+  },
+  {
+   "id": "recurring",
+   "label": "Tekrarlayan kayıtlarda sorun",
+   "kind": "complaint",
+   "patterns": [
+    "\\brecurring\\b",
+    "\\brepeat",
+    "повторя",
+    "\\btekrar(la|lı|layan)"
+   ]
+  },
+  {
+   "id": "reminders",
+   "label": "Hatırlatıcı ve bildirim",
+   "kind": "request",
+   "patterns": [
+    "\\breminder",
+    "\\bnotification",
+    "\\balarm\\b",
+    "\\balert",
+    "напомин",
+    "уведомлен",
+    "\\bhatırlat",
+    "\\bbildirim"
+   ]
+  },
+  {
+   "id": "calendar-sync",
+   "label": "Google veya cihaz takvimiyle bağlantı",
+   "kind": "request",
+   "patterns": [
+    "\\bgoogle calendar\\b",
+    "\\bimport\\b.{0,30}\\bcalendar",
+    "\\boutlook\\b",
+    "\\bapple calendar\\b",
+    "\\btakvim(le|i)? (bağla|eşitle|aktar)"
+   ]
+  },
+  {
+   "id": "widget",
+   "label": "Widget",
+   "kind": "request",
+   "patterns": [
+    "\\bwidgets?\\b",
+    "виджет"
+   ]
+  },
+  {
+   "id": "time-order",
+   "label": "Saatli kayıtlar ve saate göre sıralama",
+   "kind": "request",
+   "patterns": [
+    "\\btime ?slots?\\b",
+    "\\btimed? order\\b",
+    "\\bhourly\\b",
+    "\\bby time\\b",
+    "\\bsaat(lik|e göre)\\b",
+    "по времени"
+   ]
+  },
+  {
+   "id": "ads",
+   "label": "Uygulama içi tanıtım ve açılır pencereler",
+   "kind": "complaint",
+   "patterns": [
+    "\\bads?\\b",
+    "\\bpop.?ups?\\b",
+    "\\bbanner\\b",
+    "реклам",
+    "\\breklam"
+   ]
+  },
+  {
+   "id": "bugs",
+   "label": "Bugs and crashes",
+   "kind": "complaint",
+   "patterns": [
+    "\\bcrash(es|ed|ing)?\\b",
+    "\\bbugs?\\b",
+    "\\bbuggy\\b",
+    "\\bglitch",
+    "\\bfreez(e|es|ing)\\b",
+    "\\bbroken\\b",
+    "\\b(doesn'?t|does not|stopped) work",
+    "\\bnot working\\b",
+    "\\berror\\b"
+   ]
+  },
+  {
+   "id": "performance",
+   "label": "Slow, laggy, heavy",
+   "kind": "complaint",
+   "patterns": [
+    "\\bslow\\b",
+    "\\blag(gy|s)?\\b",
+    "\\bloading\\b",
+    "\\btakes forever\\b",
+    "\\bbattery\\b",
+    "\\bsluggish\\b",
+    "\\bheavy\\b"
+   ]
+  },
+  {
+   "id": "ux",
+   "label": "Confusing or clunky to use",
+   "kind": "complaint",
+   "patterns": [
+    "\\bconfus",
+    "\\bhard to (use|find|navigate|understand)\\b",
+    "\\bcomplicated\\b",
+    "\\bcluttered\\b",
+    "\\bunintuitive\\b",
+    "\\bnot intuitive\\b",
+    "\\bclunky\\b",
+    "\\btoo many (steps|clicks|taps)\\b",
+    "\\blearning curve\\b",
+    "\\bcan'?t find\\b"
+   ]
+  }
+ ]
+}

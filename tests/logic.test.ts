@@ -7,7 +7,8 @@ import {
 import {
   addEntry, datesWithItems, deleteEntry, emptyStore, exportBackup, fold, importBackup,
   itemsForDate, makeRecurring, moveEntry, noteLines, occursOn, saveNote, search,
-  setWeekNote, skipOccurrence, toCSV, toggleDone, toggleTask, updateEntry, Recurrence,
+  setWeekNote, skipOccurrence, sortByTime, timeOf, toCSV, toggleDone, toggleTask, updateEntry,
+  Recurrence,
 } from '../src/lib/model';
 
 // ---------- tarih ----------
@@ -211,6 +212,34 @@ test('ay ızgarası noktaları kayıt ve tekrarları kapsar', () => {
   assert.ok(set.has('2026-11-17'));
   assert.ok(!set.has('2026-11-04'));
   assert.ok(!set.has('2026-11-02'));
+});
+
+// ---------- saate göre sıralama ----------
+
+test('metnin başındaki saat tanınır', () => {
+  assert.equal(timeOf({ text: '9:30 doktor', reminderAt: null }), 570);
+  assert.equal(timeOf({ text: '09.05 kahvaltı', reminderAt: null }), 545);
+  assert.equal(timeOf({ text: ' 23:59 son', reminderAt: null }), 1439);
+  assert.equal(timeOf({ text: '25:00 geçersiz', reminderAt: null }), null);
+  assert.equal(timeOf({ text: '12:75 geçersiz', reminderAt: null }), null);
+  assert.equal(timeOf({ text: '3.14159 pi sayısı', reminderAt: null }), null);
+  assert.equal(timeOf({ text: 'saat 9:30 doktor', reminderAt: null }), null);
+  assert.equal(timeOf({ text: 'ilaç', reminderAt: '08:15' }), 495);
+  assert.equal(timeOf({ text: '10:00 ilaç', reminderAt: '08:15' }), 600);
+});
+
+test('saatli kayıtlar saat sırasıyla üstte, saatsizler yazıldığı sırayla altta', () => {
+  let s = emptyStore();
+  s = addEntry(s, '2026-11-16', 'market', 1, 'a');
+  s = addEntry(s, '2026-11-16', '18:00 akşam yemeği', 2, 'b');
+  s = addEntry(s, '2026-11-16', 'telefon et', 3, 'c');
+  s = addEntry(s, '2026-11-16', '9:00 toplantı', 4, 'd');
+  s = addEntry(s, '2026-11-16', '9:00 aynı saat sonra yazıldı', 5, 'e');
+  assert.deepEqual(itemsForDate(s, '2026-11-16').map((i) => i.id), ['d', 'e', 'b', 'a', 'c']);
+  const off = { ...s, settings: { ...s.settings, autoTimeSort: false } };
+  assert.deepEqual(itemsForDate(off, '2026-11-16').map((i) => i.id), ['a', 'b', 'c', 'd', 'e']);
+  const plain = itemsForDate(off, '2026-11-16').filter((i) => i.id === 'a' || i.id === 'c');
+  assert.equal(sortByTime(plain), plain, 'saatli kayıt yoksa dizi aynen döner');
 });
 
 // ---------- notlar ----------

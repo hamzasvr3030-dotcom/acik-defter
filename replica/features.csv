@@ -31,3 +31,6 @@ iCloud eşitleme,veri,could,yes,skip,Apple'a özgü; Android'de yerel yedek kull
 Yapay zekâ asistanı,asistan,could,yes,skip,çekirdek döngü değil
 Yerleşik oyun,diğer,could,yes,skip,çekirdek döngü değil
 Uygulama içi satın alma ve PRO kilidi,ödeme,could,yes,skip,ilk APK'da yok; satış kararı verilirse eklenir
+Hiçbir tarih ve geçmiş kayıt kilitli değil; abonelik ve reklam yok,ücretsizlik,must,no,yes,girişimci düzeltmesi 1
+Son yedek tarihini gösterme,veri,should,no,yes,girişimci düzeltmesi 2
+Saatle başlayan kayıtları saate göre dizme,kayıt,could,no,yes,girişimci düzeltmesi 6
