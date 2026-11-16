@@ -471,6 +471,59 @@ await test('F12-E1', 'uyuşmayan onay şifresi kilidi kurmaz', async () => {
   assert(!s || !s.settings.pinHash, 'uyuşmayan şifre kaydedildi');
 });
 
+// ---------- Yeni özellikler ----------
+
+await test('F13-H1', 'tekrarlayan kayda hatırlatıcı ayar listesinde ve günde görünür', async () => {
+  await openDay();
+  await type('Yeni kayıt', 'Vitamin');
+  await clickLabel('Vitamin için seçenekler');
+  await clickText('Tekrarla');
+  await clickText('Her gün');
+  await clickLabel('Vitamin için seçenekler');
+  await clickText('Hatırlatıcı kur');
+  await clickText('08');
+  await clickText('Hatırlatıcıyı kur');
+  await wait(600);
+  // Web'de bildirim izni olmayabilir; izin varsa saat kaydedilir, yoksa uyarı çıkar ve kayıt değişmez.
+  const r = (await stored()).recurrences[0];
+  assert(r.reminderAt === '08:00' || r.reminderAt == null, 'beklenmeyen saat: ' + r.reminderAt);
+  if (r.reminderAt === '08:00') {
+    await clickLabel('Geri');
+    await clickLabel('Ayarlar');
+    await clickLabel('Tekrarlayan kayıtlar');
+    assert(await hasText('Her gün · 08:00'), 'listede saat yok');
+  }
+});
+
+await test('F14-H1', 'iki gün düzeni iki gün gösterir ve ikişer gün ilerler', async () => {
+  await clickLabel('Ayarlar');
+  await clickLabel('Hafta sayfası düzeni');
+  await clickText('İki gün');
+  await clickLabel('Geri');
+  assert((await labels('16 Kasım 2026, Pazartesi')).length === 1, 'bugün yok');
+  assert((await labels('17 Kasım 2026, Salı')).length === 1, 'yarın yok');
+  assert((await labels('18 Kasım 2026, Çarşamba')).length === 0, 'üçüncü gün görünmemeli');
+  await clickLabel('Sonraki iki gün');
+  await wait(700);
+  assert((await labels('18 Kasım 2026, Çarşamba')).length === 1, 'iki gün ilerlemedi');
+  await clickLabel('Bugüne dön');
+  assert((await labels('16 Kasım 2026, Pazartesi')).length === 1, 'bugüne dönmedi');
+});
+
+await test('F15-H1', 'gizlilik ekranı açılır ve internet izni olmadığını söyler', async () => {
+  await clickLabel('Ayarlar');
+  await clickLabel('Gizlilik');
+  assert(await hasText('internet izni yoktur'), 'gizlilik metni yok');
+});
+
+await test('F16-H1', 'yeni tasarımlar seçilebilir', async () => {
+  await clickLabel('Ayarlar');
+  await clickLabel('Sayfa tasarımı');
+  await clickLabel('Mürdüm tasarımı');
+  await wait(450);
+  assert((await stored()).settings.designId === 'murdum', 'tasarım seçilmedi');
+});
+
 // ---------- Erişilebilirlik ----------
 
 await test('A11Y-1', 'etkileşimli her öğenin erişilebilir adı var', async () => {

@@ -29,3 +29,18 @@ Beklenenden zor çıkanlar:
 - Tekrarlayan kayıtlara hatırlatıcı, her tekrar için ayrı bildirim planlamayı gerektiriyor; bu sürüme alınmadı.
 
 Yapılmayanlar: ana ekran widget'ı, cihaz takviminden içe aktarma.
+
+## 2026-11-16, ikinci tur ("eksik her şeyi ekle")
+
+| ID | ekran / özellik | durum | not |
+| --- | --- | --- | --- |
+| S18 | Hatırlatıcı | done | Tekrarlayan kayıtlar da hatırlatıcı alıyor; tekrar başına önümüzdeki 60 günün ilk 10 günü planlanır, uygulama açıldıkça pencere kayar. Planlar depodan ayrı tutulur. |
+| S20 | Ana ekran widget'ı | done | "Bugün" widget'ı (react-native-android-widget). Şifre kilidi açıksa içerik gösterilmez. |
+| S21 | Takvimden al | done | expo-calendar, yalnızca okuma izni; yazma izni engellendi. |
+| S22 | Gizlilik | done | Uygulama içi metin. |
+| S01 | İki gün düzeni | done | Ayarlar > Hafta sayfası düzeni. |
+| S14 | Tasarımlar | done | 4 yeni tasarım (toplam 10); 135 renk çifti AA. |
+| — | İzinler | done | İnternet, rozet, push ve takvim yazma izinleri manifestten çıkarıldı. |
+| — | İmza | done | Kalıcı anahtar `keystore/` (git dışı); AAB de üretiliyor. |
+
+Yapılmayan: uygulama ikonunu değiştirme (Android'de activity-alias ve yerel modül gerekiyor; yanlış yapılandırmada uygulama başlatıcıdan kaybolabiliyor, kozmetik).

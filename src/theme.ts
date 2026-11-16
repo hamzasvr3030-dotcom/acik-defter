@@ -15,6 +15,10 @@ export const DESIGNS: { id: DesignKey; name: string }[] = [
   { id: 'lavanta', name: 'Lavanta' },
   { id: 'deniz', name: 'Deniz' },
   { id: 'gul', name: 'Gül' },
+  { id: 'kehribar', name: 'Kehribar' },
+  { id: 'zeytin', name: 'Zeytin' },
+  { id: 'murdum', name: 'Mürdüm' },
+  { id: 'grafit', name: 'Grafit' },
 ];
 
 export const FONTS: { id: Settings['fontId']; name: string }[] = [

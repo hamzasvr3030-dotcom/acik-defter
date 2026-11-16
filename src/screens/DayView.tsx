@@ -9,7 +9,7 @@ import {
   makeRecurring, moveEntry, skipOccurrence, toggleDone, toggleTask, updateEntry,
   updateRecurrence,
 } from '../lib/model';
-import { cancelReminder, scheduleReminder } from '../notify';
+import { cancelReminder, ensureReady, scheduleReminder } from '../notify';
 import { useStore } from '../store';
 import { tx, useTheme } from '../theme';
 import {
@@ -144,11 +144,9 @@ export function DayView({
 
   const repeat = (item: Item, rule: Rule) => {
     close();
+    // Tek seferlik bildirim iptal edilir; saat tekrara taşınır ve her tekrar için yeniden kurulur.
     const e = entryOf(item.id);
-    if (e?.reminderAt) {
-      void cancelReminder(e.notificationId);
-      Alert.alert('Hatırlatıcı kaldırıldı', 'Tekrarlayan kayıtlarda hatırlatıcı kullanılamıyor.');
-    }
+    if (e?.notificationId) void cancelReminder(e.notificationId);
     update((s) => makeRecurring(s, item.id, rule));
   };
 
@@ -190,6 +188,19 @@ export function DayView({
   const saveReminder = async (item: Item) => {
     const time = `${two(hour)}:${two(minute)}`;
     close();
+    if (item.kind === 'rec') {
+      // Tekrarın tüm günlerine uygulanır; planlamayı App içindeki eşitleme yapar.
+      const ok = await ensureReady().catch(() => false);
+      if (!ok) {
+        Alert.alert(
+          'Hatırlatıcı kurulamadı',
+          'Bildirim izni kapalı. Telefonun ayarlarından bu uygulamanın bildirimlerine izin verin.',
+        );
+        return;
+      }
+      update((s) => updateRecurrence(s, item.id, { reminderAt: time }));
+      return;
+    }
     await cancelReminder(entryOf(item.id)?.notificationId ?? null);
     const res = await scheduleReminder(item.date, time, item.text);
     if (res.ok) {
@@ -209,6 +220,10 @@ export function DayView({
 
   const clearReminder = (item: Item) => {
     close();
+    if (item.kind === 'rec') {
+      update((s) => updateRecurrence(s, item.id, { reminderAt: null }));
+      return;
+    }
     void cancelReminder(entryOf(item.id)?.notificationId ?? null);
     update((s) => updateEntry(s, item.id, { reminderAt: null, notificationId: null }, Date.now()));
   };
@@ -329,7 +344,7 @@ export function DayView({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}>
                     <Icon name={item.rule ? 'repeat' : 'notifications-outline'} size={13} />
                     <Text style={tx(t, 'sm', t.c.muted)}>
-                      {item.rule ? RULE_LABEL[item.rule] : item.reminderAt}
+                      {[item.rule ? RULE_LABEL[item.rule] : null, item.reminderAt].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 ) : null}
@@ -364,22 +379,23 @@ export function DayView({
                 update((s) => toggleTask(s, active, Date.now()));
               }}
             />
+            <SettingRow
+              icon="notifications-outline"
+              label={active.reminderAt ? 'Hatırlatıcıyı değiştir' : 'Hatırlatıcı kur'}
+              hint={active.kind === 'rec' ? 'Tekrarın her gününde' : undefined}
+              value={active.reminderAt ?? undefined}
+              onPress={() => openTime(active)}
+            />
+            {active.reminderAt ? (
+              <SettingRow
+                icon="notifications-off-outline"
+                label="Hatırlatıcıyı kaldır"
+                onPress={() => clearReminder(active)}
+              />
+            ) : null}
             {active.kind === 'entry' ? (
               <>
                 <SettingRow icon="repeat" label="Tekrarla" onPress={() => setMode('repeat')} />
-                <SettingRow
-                  icon="notifications-outline"
-                  label={active.reminderAt ? 'Hatırlatıcıyı değiştir' : 'Hatırlatıcı kur'}
-                  value={active.reminderAt ?? undefined}
-                  onPress={() => openTime(active)}
-                />
-                {active.reminderAt ? (
-                  <SettingRow
-                    icon="notifications-off-outline"
-                    label="Hatırlatıcıyı kaldır"
-                    onPress={() => clearReminder(active)}
-                  />
-                ) : null}
                 <SettingRow
                   icon="arrow-forward-outline"
                   label="Ertesi güne taşı"

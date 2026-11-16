@@ -4,10 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { DEFAULT_SETTINGS, Store, emptyStore } from './lib/model';
-
-const KEY = 'planner:v1';
+import { STORE_KEY as KEY } from './storeKey';
+import { refreshWidgets } from './widget/widgetData';
 const SAVE_DELAY_MS = 300;
 
 interface Ctx {
@@ -51,9 +51,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     if (!dirty.current || !latest.current || !canWrite.current) return;
     dirty.current = false;
-    AsyncStorage.setItem(KEY, JSON.stringify(latest.current)).catch(() => {
-      dirty.current = true;
-    });
+    const saved = latest.current;
+    AsyncStorage.setItem(KEY, JSON.stringify(saved))
+      .then(() => {
+        if (Platform.OS === 'android') void refreshWidgets(saved);
+      })
+      .catch(() => {
+        dirty.current = true;
+      });
   }, []);
 
   useEffect(() => {

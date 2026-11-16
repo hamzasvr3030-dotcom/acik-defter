@@ -14,7 +14,9 @@ export type Route =
   | { name: 'recurrences' }
   | { name: 'backup' }
   | { name: 'design' }
-  | { name: 'pin' };
+  | { name: 'pin' }
+  | { name: 'calendar' }
+  | { name: 'privacy' };
 
 export interface Nav {
   tab: Tab;

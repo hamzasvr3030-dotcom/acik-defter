@@ -18,8 +18,8 @@ Yapılmadı. İstek APK idi; uygulamanın bir web sitesi yok. Mağazaya çıkıl
 
 ## Mağaza öncesi eksikler
 
-- Gizlilik politikası adresi
+- Gizlilik politikası adresi (metin hazır: uygulama içi Ayarlar > Gizlilik; bir web sayfasına konmalı)
 - Play Console geliştirici hesabı (tek seferlik ücret)
-- Kalıcı imza anahtarı (şu anki APK hata ayıklama anahtarıyla imzalı; mağazaya yüklenemez)
+- ~~Kalıcı imza anahtarı~~ yapıldı: `keystore/acik-defter.jks`. **Yedeklenmeli**; kaybolursa uygulama bir daha güncellenemez.
 - Telefon ekran görüntüleri (en az 2)
 - Destek e-postası

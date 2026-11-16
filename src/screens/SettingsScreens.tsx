@@ -7,7 +7,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, Vibration, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, Vibration, View } from 'react-native';
 import {
   ISODate, MONTHS, daysInMonth, formatLong, parts, toISO, todayISO, weekDates, weekTitle,
 } from '../lib/dates';
@@ -17,7 +17,9 @@ import {
 } from '../lib/model';
 import { APP_NAME, APP_VERSION, BACKUP_FILE_PREFIX } from '../brand';
 import { useNav } from '../nav';
-import { cancelAllReminders, scheduleReminder } from '../notify';
+import {
+  cancelAllReminders, forgetRecurringPlans, scheduleReminder, syncRecurringReminders,
+} from '../notify';
 import { useStore } from '../store';
 import { DESIGNS, FONTS, FONT_SCALES, designColors, tx, useTheme } from '../theme';
 import {
@@ -37,7 +39,7 @@ const FIRST_DAYS: { value: Settings['firstDayOfWeek']; label: string }[] = [
   { value: 6, label: 'Cumartesi' },
 ];
 
-type Picker = 'theme' | 'font' | 'scale' | 'firstDay' | null;
+type Picker = 'theme' | 'font' | 'scale' | 'firstDay' | 'layout' | null;
 
 export async function hashPin(pin: string, salt: string): Promise<string> {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
@@ -110,6 +112,12 @@ export function SettingsScreen() {
         <SectionTitle>Takvim</SectionTitle>
         <SettingRow icon="calendar-outline" label="Haftanın ilk günü" value={firstDay.label} onPress={() => setPicker('firstDay')} />
         <SettingRow
+          icon="albums-outline"
+          label="Hafta sayfası düzeni"
+          value={s.weekLayout === 'twoDay' ? 'İki gün' : 'Yedi gün'}
+          onPress={() => setPicker('layout')}
+        />
+        <SettingRow
           icon="time-outline"
           label="Saate göre sırala"
           hint="“14:30 Toplantı” gibi saatle başlayan kayıtlar gün içinde saat sırasına dizilir"
@@ -147,6 +155,15 @@ export function SettingsScreen() {
           hint={backupHint(s.lastBackupAt)}
           onPress={() => nav.push({ name: 'backup' })}
         />
+        {Platform.OS === 'android' ? (
+          <SettingRow
+            icon="calendar-number-outline"
+            label="Telefon takviminden al"
+            hint="Etkinlikleri deftere kopyalar"
+            onPress={() => nav.push({ name: 'calendar' })}
+          />
+        ) : null}
+        <SettingRow icon="shield-checkmark-outline" label="Gizlilik" onPress={() => nav.push({ name: 'privacy' })} />
 
         <Text style={[tx(t, 'sm', t.c.muted), { textAlign: 'center', marginTop: t.space[6] }]}>
           {`${APP_NAME} ${APP_VERSION}\nTüm özellikler ücretsiz. Abonelik, reklam ve kilitli tarih yok.\nVerileriniz yalnızca bu telefonda durur.`}
@@ -170,6 +187,12 @@ export function SettingsScreen() {
           <OptionRow key={f.value} label={f.name} selected={s.fontScale === f.value}
             onPress={() => { set({ fontScale: f.value }); setPicker(null); }} />
         ))}
+      </Sheet>
+      <Sheet visible={picker === 'layout'} onClose={() => setPicker(null)} title="Hafta sayfası düzeni">
+        <OptionRow label="Yedi gün" hint="Haftanın tamamı tek sayfada" selected={s.weekLayout !== 'twoDay'}
+          onPress={() => { set({ weekLayout: 'week' }); setPicker(null); }} />
+        <OptionRow label="İki gün" hint="İki gün büyük, daha çok satır" selected={s.weekLayout === 'twoDay'}
+          onPress={() => { set({ weekLayout: 'twoDay' }); setPicker(null); }} />
       </Sheet>
       <Sheet visible={picker === 'firstDay'} onClose={() => setPicker(null)} title="Haftanın ilk günü">
         {FIRST_DAYS.map((f) => (
@@ -328,6 +351,8 @@ export function BackupScreen() {
   /** Geri yüklenen kayıtların ileri tarihli hatırlatıcılarını yeniden kurar. */
   const rescheduleAll = async (restored: Store) => {
     await cancelAllReminders();
+    await forgetRecurringPlans();
+    void syncRecurringReminders(restored.recurrences).catch(() => {});
     let lost = 0;
     for (const e of restored.entries) {
       if (!e.reminderAt) continue;

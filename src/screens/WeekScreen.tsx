@@ -172,7 +172,12 @@ export function WeekScreen() {
   const { store } = useStore();
   const { width } = useWindowDimensions();
   const first = store.settings.firstDayOfWeek;
-  const dates = useMemo(() => weekDates(nav.anchor, first), [nav.anchor, first]);
+  const twoDay = store.settings.weekLayout === 'twoDay';
+  const dates = useMemo(
+    () => (twoDay ? [nav.anchor, addDays(nav.anchor, 1)] : weekDates(nav.anchor, first)),
+    [nav.anchor, first, twoDay],
+  );
+  const step = twoDay ? 2 : 7;
   const [today, setToday] = useState(todayISO());
   const [picker, setPicker] = useState(false);
   const [pickerMonth, setPickerMonth] = useState(() => {
@@ -188,15 +193,15 @@ export function WeekScreen() {
 
   const x = useRef(new Animated.Value(0)).current;
   const busy = useRef(false);
-  const live = useRef({ anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base });
-  live.current = { anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base };
+  const live = useRef({ anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step });
+  live.current = { anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step };
 
   const turn = useRef((dir: 1 | -1) => {
     if (busy.current) return;
     busy.current = true;
     const { width: w, dur } = live.current;
     Animated.timing(x, { toValue: -dir * w, duration: dur, useNativeDriver: true }).start(() => {
-      live.current.setAnchor(addDays(live.current.anchor, 7 * dir));
+      live.current.setAnchor(addDays(live.current.anchor, live.current.step * dir));
       x.setValue(dir * w);
       Animated.timing(x, { toValue: 0, duration: dur, useNativeDriver: true }).start(() => {
         busy.current = false;
@@ -258,7 +263,7 @@ export function WeekScreen() {
             <IconButton name="search" label="Ara" onPress={() => nav.push({ name: 'search' })} />
             <IconButton
               name={onThisWeek ? 'home' : 'home-outline'}
-              label="Bu haftaya dön"
+              label={twoDay ? 'Bugüne dön' : 'Bu haftaya dön'}
               color={onThisWeek ? t.c.accent : t.c.muted}
               onPress={() => nav.setAnchor(today)}
             />
@@ -272,6 +277,17 @@ export function WeekScreen() {
             borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border,
           }}
         >
+          {twoDay ? (
+            <View style={{ flex: 1 }}>
+              {dates.map((d, i) => (
+                <React.Fragment key={d}>
+                  {i > 0 ? <View style={[{ height: StyleSheet.hairlineWidth }, divider]} /> : null}
+                  <DayCell date={d} today={today} />
+                </React.Fragment>
+              ))}
+            </View>
+          ) : (
+          <>
           <View style={{ flex: 1 }}>
             {leftCol.map((d, i) => (
               <React.Fragment key={d}>
@@ -290,6 +306,8 @@ export function WeekScreen() {
             ))}
             <WeekNoteCell dates={dates} />
           </View>
+          </>
+          )}
         </Animated.View>
       </View>
       <View
@@ -298,11 +316,11 @@ export function WeekScreen() {
           borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border,
         }}
       >
-        <IconButton name="chevron-back" label="Önceki hafta" onPress={() => turn(-1)} />
+        <IconButton name="chevron-back" label={twoDay ? 'Önceki iki gün' : 'Önceki hafta'} onPress={() => turn(-1)} />
         <Text style={tx(t, 'xs', t.c.muted)}>
-          {parts(dates[0]).d} – {parts(dates[6]).d} · sayfayı çevirmek için kaydırın
+          {parts(dates[0]).d} – {parts(dates[dates.length - 1]).d} · sayfayı çevirmek için kaydırın
         </Text>
-        <IconButton name="chevron-forward" label="Sonraki hafta" onPress={() => turn(1)} />
+        <IconButton name="chevron-forward" label={twoDay ? 'Sonraki iki gün' : 'Sonraki hafta'} onPress={() => turn(1)} />
       </View>
 
       <Sheet visible={picker} onClose={() => setPicker(false)} title="Tarihe git">

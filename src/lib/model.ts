@@ -17,6 +17,8 @@ export interface Entry {
   done: boolean;
   reminderAt: string | null;
   notificationId: string | null;
+  /** Telefon takviminden alınan kaydın kaynağı; aynı etkinlik iki kez alınmasın diye. */
+  sourceId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -29,6 +31,8 @@ export interface Recurrence {
   isTask: boolean;
   skipped: ISODate[];
   doneDates: ISODate[];
+  /** Her tekrarda bu saatte bildirim; "HH:mm". */
+  reminderAt?: string | null;
 }
 
 export interface Note {
@@ -51,6 +55,8 @@ export interface Settings {
   /** Saatle başlayan kayıtları gün içinde saate göre dizer. */
   autoTimeSort: boolean;
   lastBackupAt: number | null;
+  /** Hafta sayfasının düzeni: 7 gün tek sayfada ya da 2 gün büyük. */
+  weekLayout: 'week' | 'twoDay';
 }
 
 export interface Store {
@@ -73,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   biometric: false,
   autoTimeSort: true,
   lastBackupAt: null,
+  weekLayout: 'week',
 };
 
 export function emptyStore(): Store {
@@ -183,7 +190,8 @@ function itemsInWrittenOrder(store: Store, date: ISODate): Item[] {
     if (occursOn(r, date)) {
       out.push({
         key: 'r:' + r.id + ':' + date, kind: 'rec', id: r.id, date, text: r.text,
-        isTask: r.isTask, done: r.doneDates.includes(date), reminderAt: null, rule: r.rule,
+        isTask: r.isTask, done: r.doneDates.includes(date), reminderAt: r.reminderAt ?? null,
+        rule: r.rule,
       });
     }
   }
@@ -274,7 +282,7 @@ export function makeRecurring(store: Store, entryId: string, rule: Rule, id: str
   if (!e) return store;
   const rec: Recurrence = {
     id, text: e.text, rule, startDate: e.date, isTask: e.isTask,
-    skipped: [], doneDates: e.done ? [e.date] : [],
+    skipped: [], doneDates: e.done ? [e.date] : [], reminderAt: e.reminderAt,
   };
   return {
     ...store,
@@ -437,6 +445,7 @@ export function importBackup(
       isTask: e.isTask === true, done: e.done === true,
       reminderAt: isValidTime(e.reminderAt) ? e.reminderAt : null,
       notificationId: null,
+      ...(isStr(e.sourceId) ? { sourceId: e.sourceId } : {}),
       createdAt: typeof e.createdAt === 'number' ? e.createdAt : 0,
       updatedAt: typeof e.updatedAt === 'number' ? e.updatedAt : 0,
     });
@@ -454,6 +463,7 @@ export function importBackup(
       isTask: r.isTask === true,
       skipped: Array.isArray(r.skipped) ? r.skipped.filter(isValidISO) : [],
       doneDates: Array.isArray(r.doneDates) ? r.doneDates.filter(isValidISO) : [],
+      reminderAt: isValidTime(r.reminderAt) ? r.reminderAt : null,
     });
   }
   const notes: Note[] = [];
@@ -488,6 +498,7 @@ export function importBackup(
     pinHash: cur.pinHash, pinSalt: cur.pinSalt, biometric: cur.biometric,
     autoTimeSort: typeof inS.autoTimeSort === 'boolean' ? inS.autoTimeSort : cur.autoTimeSort,
     lastBackupAt: cur.lastBackupAt,
+    weekLayout: inS.weekLayout === 'twoDay' ? 'twoDay' : inS.weekLayout === 'week' ? 'week' : cur.weekLayout,
   };
   return { ok: true, store: { version: 1, entries, recurrences, notes, weekNotes, settings } };
 }
@@ -530,4 +541,76 @@ export function addDaysRange(from: ISODate, count: number): ISODate[] {
   const out: ISODate[] = [];
   for (let i = 0; i < count; i++) out.push(addDays(from, i));
   return out;
+}
+
+// ---------- Tekrar tarihleri ----------
+
+/** from (dahil) gününden başlayarak en fazla `count` tekrar günü, `horizonDays` gün içinde. */
+export function nextOccurrences(
+  rec: Recurrence, from: ISODate, count: number, horizonDays: number,
+): ISODate[] {
+  const out: ISODate[] = [];
+  let d = from < rec.startDate ? rec.startDate : from;
+  const end = addDays(from, horizonDays);
+  while (d <= end && out.length < count) {
+    if (occursOn(rec, d)) out.push(d);
+    d = addDays(d, 1);
+  }
+  return out;
+}
+
+// ---------- Takvimden içe aktarma ----------
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  /** Yerel saatle başlangıç. Tüm gün etkinliklerde yalnızca gün kullanılır. */
+  start: { date: ISODate; time: string | null };
+  /** Tüm gün etkinliklerde son gün (dahil). */
+  lastDay: ISODate;
+  allDay: boolean;
+}
+
+const MAX_DAYS_PER_EVENT = 14;
+
+/**
+ * Takvim etkinliklerini kayıt olarak ekler. Saatli etkinlik "HH:mm Başlık" olur.
+ * Birden çok gün süren tüm gün etkinlikleri her güne (en çok 14) yazılır.
+ * Daha önce alınmış etkinlik (aynı kaynak ve gün) tekrar eklenmez.
+ */
+export function importCalendarEvents(
+  store: Store, events: CalendarEvent[], now: number,
+): { store: Store; added: number; skipped: number } {
+  const have = new Set(store.entries.map((e) => e.sourceId).filter(Boolean) as string[]);
+  let s = store;
+  let added = 0;
+  let skipped = 0;
+  for (const ev of events) {
+    const title = ev.title.trim() || 'Adsız etkinlik';
+    const days: ISODate[] = [];
+    if (ev.allDay) {
+      let d = ev.start.date;
+      while (d <= ev.lastDay && days.length < MAX_DAYS_PER_EVENT) {
+        days.push(d);
+        d = addDays(d, 1);
+      }
+      if (days.length === 0) days.push(ev.start.date);
+    } else {
+      days.push(ev.start.date);
+    }
+    for (const day of days) {
+      const sourceId = `cal:${ev.id}:${day}`;
+      if (have.has(sourceId)) {
+        skipped++;
+        continue;
+      }
+      const text = !ev.allDay && ev.start.time ? `${ev.start.time} ${title}` : title;
+      const id = newId();
+      s = addEntry(s, day, text.slice(0, 500), now + added, id);
+      s = { ...s, entries: s.entries.map((e) => (e.id === id ? { ...e, sourceId } : e)) };
+      have.add(sourceId);
+      added++;
+    }
+  }
+  return { store: s, added, skipped };
 }

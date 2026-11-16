@@ -12,7 +12,7 @@ Açık ve koyu mod,görünüm,must,yes,yes,
 Tekrarlayan kayıt (günlük haftalık aylık yıllık),kayıt,should,yes,yes,orijinalde PRO
 Tekrarlayan kayıtlar listesi ve silme,ayarlar,should,yes,yes,kaydırma yerine görünür sil düğmesi
 Görev onay işareti,kayıt,should,yes,yes,
-Hatırlatıcı bildirimi,bildirim,should,yes,partial,tek kayıtlarda var; tekrarlayan kayıtlarda yok; gerçek telefonda denenmedi
+Hatırlatıcı bildirimi,bildirim,should,yes,yes,"tek ve tekrarlayan kayıtlarda; tekrarlarda önümüzdeki 60 günün ilk 10 tekrarı planlanır, pencere her açılışta kayar; telefonda denenmedi"
 Bugün ekranı ve sıralama,bugün,should,yes,yes,
 Arama,arama,should,yes,yes,orijinalde PRO
 Kes kopyala yapıştır taşı,kayıt,should,yes,yes,orijinalde PRO
@@ -24,13 +24,15 @@ Ay görünümü,takvim,should,yes,yes,
 Madde işaretli ve numaralı listeler,notlar,could,yes,yes,
 PDF dışa aktarma,dışa aktarım,could,yes,yes,orijinalde PRO
 CSV dışa aktarma,dışa aktarım,could,yes,yes,
-Ana ekran widget'ı,widget,could,yes,no,yapılmadı
-Cihaz takviminden içe aktarma,takvim,could,yes,no,yapılmadı
+Ana ekran widget'ı,widget,could,yes,yes,"Bugün widget'ı, boyutlandırılabilir; kilitliyken içerik gizli; telefonda denenmedi"
+Cihaz takviminden içe aktarma,takvim,could,yes,yes,"yalnızca okuma; 30 gün, 3 ay, 1 yıl; aynı etkinlik iki kez alınmaz; telefonda denenmedi"
 iCloud eşitleme,veri,could,yes,skip,Apple'a özgü; Android'de yerel yedek kullanılacak
-Ücretli tasarım paketleri,görünüm,could,yes,skip,onların çizimleri; kopyalanmaz
+Ücretli tasarım paketleri,görünüm,could,yes,skip,onların çizimleri kopyalanmaz; yerine 4 özgün ücretsiz tasarım eklendi (toplam 10)
 Yapay zekâ asistanı,asistan,could,yes,skip,çekirdek döngü değil
 Yerleşik oyun,diğer,could,yes,skip,çekirdek döngü değil
 Uygulama içi satın alma ve PRO kilidi,ödeme,could,yes,skip,ilk APK'da yok; satış kararı verilirse eklenir
 Hiçbir tarih ve geçmiş kayıt kilitli değil; abonelik ve reklam yok,ücretsizlik,must,no,yes,girişimci düzeltmesi 1
 Son yedek tarihini gösterme,veri,should,no,yes,girişimci düzeltmesi 2
 Saatle başlayan kayıtları saate göre dizme,kayıt,could,no,yes,girişimci düzeltmesi 6
+İki günlük görünüm,hafta,should,yes,yes,orijinalin Türkçe mağaza açıklamasında geçiyor
+Uygulama ikonu değiştirme,görünüm,could,yes,no,"yapılmadı: Android'de yerel kod gerektiriyor, kozmetik"

@@ -7,7 +7,8 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ISODate, todayISO } from './src/lib/dates';
 import { Nav, NavContext, Route, Tab } from './src/nav';
-import { initNotifications } from './src/notify';
+import { initNotifications, syncRecurringReminders } from './src/notify';
+import { CalendarImportScreen, PrivacyScreen } from './src/screens/ExtraScreens';
 import { DayView } from './src/screens/DayView';
 import {
   MonthScreen, NoteScreen, NotesScreen, RecurrencesScreen, SearchScreen, WeekNoteScreen,
@@ -77,6 +78,12 @@ function Root() {
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(theme.c.bg);
   }, [theme.c.bg]);
+
+  // Tekrarlayan kayıtların hatırlatıcıları: tekrar değişince ve her gün ilk açılışta pencereyi kaydır.
+  useEffect(() => {
+    const id = setTimeout(() => void syncRecurringReminders(store.recurrences).catch(() => {}), 800);
+    return () => clearTimeout(id);
+  }, [store.recurrences, today]);
 
   useEffect(() => {
     if (loadError) {
@@ -158,6 +165,12 @@ function Root() {
         break;
       case 'pin':
         screen = <PinSetScreen />;
+        break;
+      case 'calendar':
+        screen = <CalendarImportScreen />;
+        break;
+      case 'privacy':
+        screen = <PrivacyScreen />;
         break;
     }
   } else {

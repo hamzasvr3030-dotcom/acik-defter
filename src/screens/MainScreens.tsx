@@ -429,7 +429,7 @@ export function RecurrencesScreen() {
             >
               <Text style={tx(t, 'base')}>{item.text}</Text>
               <Text style={tx(t, 'sm', t.c.muted)}>
-                {RULE_LABEL[item.rule]} · {formatShort(item.startDate)} {parts(item.startDate).y} tarihinden beri
+                {RULE_LABEL[item.rule]}{item.reminderAt ? ` · ${item.reminderAt}` : ''} · {formatShort(item.startDate)} {parts(item.startDate).y} tarihinden beri
               </Text>
             </Pressable>
             <IconButton
