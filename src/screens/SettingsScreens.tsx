@@ -7,7 +7,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Text, Vibration, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Text, Vibration, View } from 'react-native';
 import {
   ISODate, MONTHS, daysInMonth, formatLong, parts, toISO, todayISO, weekDates, weekTitle,
 } from '../lib/dates';
@@ -164,6 +164,18 @@ export function SettingsScreen() {
           />
         ) : null}
         <SettingRow icon="shield-checkmark-outline" label="Gizlilik" onPress={() => nav.push({ name: 'privacy' })} />
+
+        {Platform.OS === 'android' ? (
+          <>
+            <SectionTitle>Güncelleme</SectionTitle>
+            <SettingRow
+              icon="cloud-done-outline"
+              label={`Sürüm ${APP_VERSION}`}
+              hint="Güncellemeler Kasa uygulamasından yapılır (Açık Defter internete bağlanmaz)"
+              onPress={openKasa}
+            />
+          </>
+        ) : null}
 
         <Text style={[tx(t, 'sm', t.c.muted), { textAlign: 'center', marginTop: t.space[6] }]}>
           {`${APP_NAME} ${APP_VERSION}\nTüm özellikler ücretsiz. Abonelik, reklam ve kilitli tarih yok.\nVerileriniz yalnızca bu telefonda durur.`}
@@ -603,3 +615,16 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
+
+// ---------- Güncelleme: Kasa'ya devret ----------
+// Açık Defter bilerek internet izni taşımaz; sürüm denetimi ve kurulumu Kasa yapar.
+async function openKasa() {
+  try {
+    await Linking.sendIntent('com.kasa.merkez.OPEN', [{ key: 'pkg', value: 'com.acikdefter.app' }]);
+  } catch {
+    Alert.alert(
+      'Kasa yüklü değil',
+      'Açık Defter gizlilik için internete bağlanmaz. Güncellemeleri denetlemek ve kurmak için Kasa uygulamasını yükle; Kasa tüm uygulamalarını tek yerden günceller.',
+    );
+  }
+}
