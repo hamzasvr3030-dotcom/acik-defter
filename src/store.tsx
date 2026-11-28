@@ -5,7 +5,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { AppState, Platform } from 'react-native';
-import { DEFAULT_SETTINGS, Store, emptyStore } from './lib/model';
+import { DEFAULT_SETTINGS, Store, emptyExtras, emptyStore } from './lib/model';
 import { STORE_KEY as KEY } from './storeKey';
 import { refreshWidgets } from './widget/widgetData';
 const SAVE_DELAY_MS = 300;
@@ -22,7 +22,7 @@ const StoreContext = createContext<Ctx>(null as unknown as Ctx);
 export const useStore = () => useContext(StoreContext);
 
 function hydrate(raw: string | null): Store {
-  if (!raw) return emptyStore();
+  if (!raw) return { ...emptyStore(), settings: { ...DEFAULT_SETTINGS, designId: 'defter' } };
   const parsed = JSON.parse(raw) as Partial<Store>;
   const base = emptyStore();
   return {
@@ -31,8 +31,23 @@ function hydrate(raw: string | null): Store {
     recurrences: Array.isArray(parsed.recurrences) ? parsed.recurrences : base.recurrences,
     notes: Array.isArray(parsed.notes) ? parsed.notes : base.notes,
     weekNotes: parsed.weekNotes && typeof parsed.weekNotes === 'object' ? parsed.weekNotes : {},
-    settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+    settings: migrate({ ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) }, parsed.settings),
+    ...(() => {
+      const x = emptyExtras();
+      const p = parsed as Record<string, unknown>;
+      for (const k of Object.keys(x) as (keyof typeof x)[]) {
+        const v = p[k];
+        if (v !== undefined && v !== null && typeof v === typeof x[k]) (x as Record<string, unknown>)[k] = v;
+      }
+      return x;
+    })(),
   };
+}
+
+/** 1.x verisiyle ilk açılışta 2.0 defter görünümüne bir kez geçilir. */
+function migrate(s: Store['settings'], raw: Partial<Store['settings']> | undefined): Store['settings'] {
+  if (raw && raw.v2 !== true) return { ...s, designId: 'defter', paper: 'lined', handFont: true, v2: true };
+  return s;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {

@@ -9,6 +9,7 @@ type DesignKey = keyof typeof tokens.color.design;
 type TypeKey = keyof typeof tokens.type;
 
 export const DESIGNS: { id: DesignKey; name: string }[] = [
+  { id: 'defter', name: 'Defter' },
   { id: 'kum', name: 'Kum' },
   { id: 'kar', name: 'Kar' },
   { id: 'orman', name: 'Orman' },
@@ -22,7 +23,7 @@ export const DESIGNS: { id: DesignKey; name: string }[] = [
 ];
 
 export const FONTS: { id: Settings['fontId']; name: string }[] = [
-  { id: 'sans', name: 'Düz' },
+  { id: 'sans', name: 'Inter (düz)' },
   { id: 'serif', name: 'Tırnaklı' },
   { id: 'mono', name: 'Daktilo' },
 ];
@@ -40,13 +41,18 @@ export interface Theme {
     bg: string; surface: string; raised: string; border: string; borderInput: string;
     text: string; muted: string; accent: string; onAccent: string;
     danger: string; success: string; overlay: string;
+    /** Terrakota: bugün, şimdiki saat, önemli günler. */
+    terra: string;
   };
   space: number[];
   radius: typeof tokens.radius;
   size: typeof tokens.size;
   motion: typeof tokens.motion;
   fontFamily: string | undefined;
+  /** Kayıt metinleri için defter yazı tipi. */
+  hand: string | undefined;
   scale: number;
+  paper: Settings['paper'];
 }
 
 export function designColors(id: string, dark: boolean) {
@@ -70,13 +76,13 @@ export function makeTheme(settings: Settings, systemDark: boolean): Theme {
           bg: D.bg, surface: D.surface, raised: D.raised, border: D.border,
           borderInput: D['border-input'], text: D.text, muted: D['text-muted'],
           accent: d['accent-dark'], onAccent: D['on-accent'],
-          danger: D.danger, success: D.success, overlay: tokens.overlay,
+          danger: D.danger, success: D.success, overlay: tokens.overlay, terra: tokens.color.terra.dark,
         }
       : {
-          bg: d.bg, surface: d.surface, raised: L.raised, border: d.border,
-          borderInput: L['border-input'], text: L.text, muted: L['text-muted'],
+          bg: settings.paperTone === 'white' ? '#ffffff' : d.bg, surface: d.surface, raised: L.raised, border: d.border,
+          borderInput: L['border-input'], text: settings.designId === 'defter' ? tokens.color.ink : L.text, muted: L['text-muted'],
           accent: d.accent, onAccent: L['on-accent'],
-          danger: L.danger, success: L.success, overlay: tokens.overlay,
+          danger: L.danger, success: L.success, overlay: tokens.overlay, terra: tokens.color.terra.light,
         },
     space: tokens.space,
     radius: tokens.radius,
@@ -84,8 +90,11 @@ export function makeTheme(settings: Settings, systemDark: boolean): Theme {
     motion: tokens.motion,
     fontFamily:
       settings.fontId === 'serif' ? tokens.font.serif
-        : settings.fontId === 'mono' ? tokens.font.mono : undefined,
+        : settings.fontId === 'mono' ? tokens.font.mono : 'inter',
+    hand: settings.handFont ? 'gelasio'
+      : settings.fontId === 'serif' ? tokens.font.serif : settings.fontId === 'mono' ? tokens.font.mono : 'inter',
     scale: settings.fontScale,
+    paper: settings.paper,
   };
 }
 

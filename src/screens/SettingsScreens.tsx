@@ -16,6 +16,11 @@ import {
   itemsForDate, toCSV, updateEntry,
 } from '../lib/model';
 import { APP_NAME, APP_VERSION, BACKUP_FILE_PREFIX } from '../brand';
+import { isSealed, seal, unseal } from '../lib/seal';
+import { weekSummary } from '../lib/defter';
+import { DAYS_SHORT, dayOfWeek, formatShort, weekKey } from '../lib/dates';
+import { TextInput } from 'react-native';
+import { inputStyle } from './Defter2';
 import { useNav } from '../nav';
 import {
   cancelAllReminders, forgetRecurringPlans, scheduleReminder, syncRecurringReminders,
@@ -26,6 +31,9 @@ import {
   Button, Icon, OptionRow, Screen, SectionTitle, SettingRow, Sheet, TopBar,
 } from '../ui';
 
+
+const PAPERS: Settings['paper'][] = ['lined', 'dotted', 'grid', 'plain'];
+const PAPER_LABEL: Record<Settings['paper'], string> = { lined: 'Çizgili', dotted: 'Noktalı', grid: 'Kareli', plain: 'Düz' };
 
 const THEME_LABEL: Record<ThemeMode, string> = {
   system: 'Telefonla aynı',
@@ -108,6 +116,18 @@ export function SettingsScreen() {
         <SettingRow icon="color-palette-outline" label="Sayfa tasarımı" value={design.name} onPress={() => nav.push({ name: 'design' })} />
         <SettingRow icon="text-outline" label="Yazı tipi" value={font.name} onPress={() => setPicker('font')} />
         <SettingRow icon="resize-outline" label="Yazı boyutu" value={scale.name} onPress={() => setPicker('scale')} />
+        <SettingRow icon="reader-outline" label="Kâğıt dokusu" value={PAPER_LABEL[s.paper]}
+          onPress={() => set({ paper: PAPERS[(PAPERS.indexOf(s.paper) + 1) % PAPERS.length] })} />
+        <SettingRow icon="sunny-outline" label="Beyaz kâğıt" hint="Kapalıyken krem kâğıt" toggle={s.paperTone === 'white'} onToggle={(v) => set({ paperTone: v ? 'white' : 'cream' })} />
+        <SettingRow icon="pencil-outline" label="Defter yazı tipi (Gelasio)" hint="Kayıtlar el yazısı tonunda; arayüz Inter" toggle={s.handFont} onToggle={(v) => set({ handFont: v })} />
+        <SettingRow icon="book-outline" label="Sayfa çevirme animasyonu" hint="Kapalıyken haftalar düz geçer (azaltılmış hareket)" toggle={!s.reduceMotion} onToggle={(v) => set({ reduceMotion: !v })} />
+
+        <SectionTitle>Planlama</SectionTitle>
+        <SettingRow icon="pricetags-outline" label="Kategoriler" value={String(store.categories.length)} onPress={() => nav.push({ name: 'categories' })} />
+        <SettingRow icon="star-outline" label="Önemli günler" value={store.important.length ? String(store.important.length) : undefined} onPress={() => nav.push({ name: 'important' })} />
+        <SettingRow icon="grid-outline" label="Yıl görünümü" onPress={() => nav.push({ name: 'year' })} />
+        <SettingRow icon="school-outline" label="Şablonlar" hint="Ders programı, sınav haftası, tatil haftası" onPress={() => nav.push({ name: 'templates' })} />
+        <SettingRow icon="ribbon-outline" label="Haftalık değerlendirme" hint="Pazar ritüeli, alışkanlık ızgarası, toplu taşıma" onPress={() => nav.push({ name: 'review', date: nav.anchor })} />
 
         <SectionTitle>Takvim</SectionTitle>
         <SettingRow icon="calendar-outline" label="Haftanın ilk günü" value={firstDay.label} onPress={() => setPicker('firstDay')} />
@@ -318,11 +338,54 @@ function pdfHtml(store: Store, title: string, dates: ISODate[]): string {
 </style></head><body><h1>${escapeHtml(title)}</h1>${days}</body></html>`;
 }
 
+function a5Html(store: Store, anyDay: ISODate): string {
+  const first = store.settings.firstDayOfWeek;
+  const sum = weekSummary(store, anyDay, first);
+  const wk = weekKey(sum.dates[0]);
+  const pr = store.priorities[wk] ?? [];
+  const rv = store.reviews[wk];
+  const note = store.weekNotes[wk] ?? '';
+  const day = (d: ISODate) => {
+    const items = itemsForDate(store, d);
+    const rows = items.map((i) => `<li>${i.isTask ? (i.done ? '☑ ' : '☐ ') : '• '}<span class="${i.isTask && i.done ? 'x' : ''}">${escapeHtml(i.text)}</span></li>`).join('');
+    const empty = Math.max(0, 5 - items.length);
+    return `<section><h2>${escapeHtml(formatLong(d))}</h2><ul>${rows}${'<li>&nbsp;</li>'.repeat(empty)}</ul></section>`;
+  };
+  const habits = store.habits.map((h) => `<tr><td>${escapeHtml(h.name)}</td>${sum.dates.map((d) => `<td class="c">${(store.habitLog[h.id] ?? []).includes(d) ? '■' : '□'}</td>`).join('')}</tr>`).join('');
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><style>
+@page{size:A5;margin:10mm}
+body{font-family:Georgia,'Gelasio',serif;color:#262738;background:#faf6ec;font-size:10.5px;margin:0}
+h1{font-size:18px;color:#2f4b8f;margin:0 0 6px}
+.box{border:1px solid #2f4b8f55;border-radius:6px;padding:6px 8px;margin-bottom:8px;background:#2f4b8f0c}
+.k{font:700 8px sans-serif;letter-spacing:.8px;color:#2f4b8f}
+section{break-inside:avoid;margin-bottom:6px}
+h2{font-size:10.5px;margin:0;padding:3px 0;border-bottom:1.2px solid #c2410c;color:#c2410c}
+ul{list-style:none;margin:0;padding:0}
+li{padding:3px 0;border-bottom:.6px solid #ddd3bf;min-height:12px}
+.x{text-decoration:line-through;color:#8a8070}
+table{border-collapse:collapse;width:100%}td{border-bottom:.6px solid #ddd3bf;padding:2px}.c{text-align:center}
+.page{page-break-before:always}
+</style></head><body>
+<h1>${escapeHtml(formatShort(sum.dates[0]))} – ${escapeHtml(formatShort(sum.dates[6]))}</h1>
+<div class="box"><div class="k">BU HAFTANIN 3 ÖNCELİĞİ</div>${[0, 1, 2].map((i) => `<div>${i + 1}. ${pr[i]?.done ? '☑ ' : ''}${escapeHtml(pr[i]?.text ?? '')}</div>`).join('')}</div>
+${sum.dates.map(day).join('')}
+<section><h2>Hafta notu</h2><div style="white-space:pre-wrap;min-height:40px">${escapeHtml(note)}</div></section>
+<div class="page"></div>
+<h1>Haftalık değerlendirme</h1>
+<div class="box"><div class="k">TAMAMLANAN</div>${sum.done}/${sum.tasks} görev · öncelikler ${sum.prDone}/${sum.priorities.length || 3}</div>
+<section><h2>Bu hafta ne iyi gitti?</h2><div style="white-space:pre-wrap;min-height:60px">${escapeHtml(rv?.good ?? '')}</div></section>
+<section><h2>Neyi değiştiririm?</h2><div style="white-space:pre-wrap;min-height:60px">${escapeHtml(rv?.change ?? '')}</div></section>
+<section><h2>Alışkanlık ızgarası</h2><table><tr><td></td>${sum.dates.map((d) => `<td class="c">${DAYS_SHORT[dayOfWeek(d)]}</td>`).join('')}</tr>${habits}</table></section>
+</body></html>`;
+}
+
 export function BackupScreen() {
   const t = useTheme();
   const nav = useNav();
   const { store, replace, update, loadError } = useStore();
   const [busy, setBusy] = useState(false);
+  const [pw, setPw] = useState<null | { mode: 'seal' | 'open'; text: string }>(null);
+  const [pass, setPass] = useState('');
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -340,6 +403,19 @@ export function BackupScreen() {
     run(async () => {
       await shareText(`${BACKUP_FILE_PREFIX}-yedek-${stamp()}.json`, exportBackup(store, Date.now()), 'application/json');
       update((st) => ({ ...st, settings: { ...st.settings, lastBackupAt: Date.now() } }));
+    });
+
+  const sealedBackup = (password: string) =>
+    run(async () => {
+      const box = seal(exportBackup(store, Date.now()), password, Crypto.getRandomBytes(32));
+      await shareText(`${BACKUP_FILE_PREFIX}-sifreli-${stamp()}.adyedek`, box, 'application/octet-stream');
+      update((st) => ({ ...st, settings: { ...st.settings, lastBackupAt: Date.now() } }));
+    });
+
+  const pdfA5 = () =>
+    run(async () => {
+      const { uri } = await Print.printToFileAsync({ html: a5Html(store, nav.anchor), width: 420, height: 595 });
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'A5 defter sayfası' });
     });
 
   const csv = () => run(() => shareText(`${BACKUP_FILE_PREFIX}-${stamp()}.csv`, toCSV(store), 'text/csv'));
@@ -379,14 +455,22 @@ export function BackupScreen() {
     return lost;
   };
 
-  const restore = () =>
+  const restore = (preset?: string) =>
     run(async () => {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: ['application/json', 'text/plain', '*/*'],
-        copyToCacheDirectory: true,
-      });
-      if (picked.canceled) return;
-      const text = await new File(picked.assets[0].uri).text();
+      let text = preset;
+      if (text === undefined) {
+        const picked = await DocumentPicker.getDocumentAsync({
+          type: ['application/json', 'text/plain', '*/*'],
+          copyToCacheDirectory: true,
+        });
+        if (picked.canceled) return;
+        text = await new File(picked.assets[0].uri).text();
+      }
+      if (isSealed(text)) {
+        setPass('');
+        setPw({ mode: 'open', text });
+        return;
+      }
       const res = importBackup(text, store);
       if (!res.ok) {
         Alert.alert('Geri yüklenemedi', `${res.error} Mevcut verileriniz değişmedi.`);
@@ -432,7 +516,9 @@ export function BackupScreen() {
           önce bir yedek dosyası alıp güvendiğiniz bir yere kaydedin. Şifre kilidi yedeğe dahil değildir.
         </Text>
         <Button label="Yedek dosyası oluştur" icon="download-outline" onPress={backup} disabled={busy} />
-        <Button label="Yedekten geri yükle" icon="refresh-outline" variant="secondary" onPress={restore} disabled={busy} />
+        <Button label="Parolalı yedek oluştur" icon="lock-closed-outline" variant="secondary" onPress={() => { setPass(''); setPw({ mode: 'seal', text: '' }); }} disabled={busy} />
+        <Text style={tx(t, 'sm', t.c.muted)}>Parolalı yedek, parolayı bilmeyen kimsenin açamayacağı bir dosyadır. Paylaş ekranından Kasa'ya ya da istediğin yere gönderebilirsin. Parolayı unutursan dosya açılamaz.</Text>
+        <Button label="Yedekten geri yükle" icon="refresh-outline" variant="secondary" onPress={() => restore()} disabled={busy} />
 
         <Text style={[tx(t, 'lg'), { marginTop: t.space[4] }]}>Dışa aktar</Text>
         <Text style={tx(t, 'base', t.c.muted)}>
@@ -440,8 +526,26 @@ export function BackupScreen() {
         </Text>
         <Button label="Açık haftayı PDF yap" icon="document-outline" variant="secondary" onPress={pdfWeek} disabled={busy} />
         <Button label="Açık ayı PDF yap" icon="documents-outline" variant="secondary" onPress={pdfMonth} disabled={busy} />
+        <Button label="A5 yazdırılabilir defter (hafta + değerlendirme)" icon="print-outline" variant="secondary" onPress={pdfA5} disabled={busy} />
         <Button label="Tüm kayıtları CSV yap" icon="grid-outline" variant="secondary" onPress={csv} disabled={busy} />
       </ScrollView>
+      <Sheet visible={!!pw} onClose={() => setPw(null)} title={pw?.mode === 'seal' ? 'Yedek parolası' : 'Parolalı yedeği aç'}>
+        <View style={{ paddingHorizontal: t.space[4], gap: t.space[2], paddingBottom: t.space[3] }}>
+          <TextInput value={pass} onChangeText={setPass} secureTextEntry autoFocus placeholder={pw?.mode === 'seal' ? 'En az 6 karakter' : 'Parola'}
+            placeholderTextColor={t.c.muted} style={[tx(t, 'base'), inputStyle(t)]} />
+          <Button label={pw?.mode === 'seal' ? 'Şifrele ve paylaş' : 'Aç'} disabled={pw?.mode === 'seal' ? pass.length < 6 : !pass}
+            onPress={() => {
+              const cur = pw; setPw(null);
+              if (!cur) return;
+              if (cur.mode === 'seal') { void sealedBackup(pass); return; }
+              setTimeout(() => {
+                const plain = unseal(cur.text, pass);
+                if (plain === null) { Alert.alert('Açılamadı', 'Parola yanlış ya da dosya bozulmuş.'); return; }
+                void restore(plain);
+              }, 30);
+            }} />
+        </View>
+      </Sheet>
     </Screen>
   );
 }

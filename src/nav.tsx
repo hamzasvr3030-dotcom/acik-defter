@@ -16,7 +16,12 @@ export type Route =
   | { name: 'design' }
   | { name: 'pin' }
   | { name: 'calendar' }
-  | { name: 'privacy' };
+  | { name: 'privacy' }
+  | { name: 'year' }
+  | { name: 'important' }
+  | { name: 'review'; date: ISODate }
+  | { name: 'categories' }
+  | { name: 'templates' };
 
 export interface Nav {
   tab: Tab;

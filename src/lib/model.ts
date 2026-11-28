@@ -19,6 +19,8 @@ export interface Entry {
   notificationId: string | null;
   /** Telefon takviminden alınan kaydın kaynağı; aynı etkinlik iki kez alınmasın diye. */
   sourceId?: string;
+  /** Renkli kategori (Okul, Kişisel…). */
+  categoryId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -33,7 +35,18 @@ export interface Recurrence {
   doneDates: ISODate[];
   /** Her tekrarda bu saatte bildirim; "HH:mm". */
   reminderAt?: string | null;
+  categoryId?: string;
 }
+
+export interface Category { id: string; name: string; color: string }
+export interface Important { id: string; title: string; date: ISODate; yearly: boolean; emoji: string; note: string }
+export interface Priority { text: string; done: boolean }
+export interface Review { good: string; change: string }
+export interface Habit { id: string; name: string }
+/** Hafta sayfasındaki çıkartma ya da washi bant; x, y sayfa genişliğine/yüksekliğine oranla 0–1. */
+export interface Sticker { id: string; kind: 'emoji' | 'washi'; value: string; x: number; y: number; rot: number }
+export interface InkStroke { d: string; color: string; w: number }
+export interface MonthCover { uri: string | null; quote: string }
 
 export interface Note {
   id: string;
@@ -57,6 +70,17 @@ export interface Settings {
   lastBackupAt: number | null;
   /** Hafta sayfasının düzeni: 7 gün tek sayfada ya da 2 gün büyük. */
   weekLayout: 'week' | 'twoDay';
+  /** Kâğıt dokusu ve tonu. */
+  paper: 'lined' | 'dotted' | 'grid' | 'plain';
+  paperTone: 'cream' | 'white';
+  /** Sayfa çevirme animasyonu yerine düz geçiş. */
+  reduceMotion: boolean;
+  /** Gün sayfasında saat ızgarası. */
+  dayGrid: boolean;
+  /** Kayıt metinlerinde defter yazı tipi (Gelasio). */
+  handFont: boolean;
+  /** 2.0 görünümüne bir kez geçildi mi. */
+  v2: boolean;
 }
 
 export interface Store {
@@ -66,12 +90,24 @@ export interface Store {
   notes: Note[];
   weekNotes: Record<ISODate, string>;
   settings: Settings;
+  categories: Category[];
+  important: Important[];
+  /** Hafta anahtarı → 3 öncelik. */
+  priorities: Record<ISODate, Priority[]>;
+  reviews: Record<ISODate, Review>;
+  habits: Habit[];
+  /** Alışkanlık → yapılan günler. */
+  habitLog: Record<string, ISODate[]>;
+  stickers: Record<ISODate, Sticker[]>;
+  ink: Record<ISODate, InkStroke[]>;
+  /** "YYYY-MM" → ay kapağı. */
+  covers: Record<string, MonthCover>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   firstDayOfWeek: 1,
   theme: 'system',
-  designId: 'kum',
+  designId: 'defter',
   fontId: 'sans',
   fontScale: 1,
   pinHash: null,
@@ -80,12 +116,35 @@ export const DEFAULT_SETTINGS: Settings = {
   autoTimeSort: true,
   lastBackupAt: null,
   weekLayout: 'week',
+  paper: 'lined',
+  paperTone: 'cream',
+  reduceMotion: false,
+  dayGrid: false,
+  handFont: true,
+  v2: true,
 };
+
+export const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'okul', name: 'Okul', color: '#2f4b8f' },
+  { id: 'kisisel', name: 'Kişisel', color: '#c2410c' },
+  { id: 'kulup', name: 'Kulüp', color: '#3f7d4e' },
+];
+
+export function emptyExtras() {
+  return {
+    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })), important: [] as Important[],
+    priorities: {} as Record<ISODate, Priority[]>, reviews: {} as Record<ISODate, Review>,
+    habits: [] as Habit[], habitLog: {} as Record<string, ISODate[]>,
+    stickers: {} as Record<ISODate, Sticker[]>, ink: {} as Record<ISODate, InkStroke[]>,
+    covers: {} as Record<string, MonthCover>,
+  };
+}
 
 export function emptyStore(): Store {
   return {
     version: 1, entries: [], recurrences: [], notes: [], weekNotes: {},
     settings: { ...DEFAULT_SETTINGS },
+    ...emptyExtras(),
   };
 }
 
@@ -139,6 +198,7 @@ export interface Item {
   done: boolean;
   reminderAt: string | null;
   rule: Rule | null;
+  categoryId?: string;
 }
 
 /**
@@ -185,6 +245,7 @@ function itemsInWrittenOrder(store: Store, date: ISODate): Item[] {
     .map((e) => ({
       key: 'e:' + e.id, kind: 'entry' as const, id: e.id, date, text: e.text,
       isTask: e.isTask, done: e.done, reminderAt: e.reminderAt, rule: null,
+      ...(e.categoryId ? { categoryId: e.categoryId } : {}),
     }));
   for (const r of store.recurrences) {
     if (occursOn(r, date)) {
@@ -192,6 +253,7 @@ function itemsInWrittenOrder(store: Store, date: ISODate): Item[] {
         key: 'r:' + r.id + ':' + date, kind: 'rec', id: r.id, date, text: r.text,
         isTask: r.isTask, done: r.doneDates.includes(date), reminderAt: r.reminderAt ?? null,
         rule: r.rule,
+        ...(r.categoryId ? { categoryId: r.categoryId } : {}),
       });
     }
   }
@@ -446,6 +508,7 @@ export function importBackup(
       reminderAt: isValidTime(e.reminderAt) ? e.reminderAt : null,
       notificationId: null,
       ...(isStr(e.sourceId) ? { sourceId: e.sourceId } : {}),
+      ...(isStr(e.categoryId) ? { categoryId: e.categoryId } : {}),
       createdAt: typeof e.createdAt === 'number' ? e.createdAt : 0,
       updatedAt: typeof e.updatedAt === 'number' ? e.updatedAt : 0,
     });
@@ -464,6 +527,7 @@ export function importBackup(
       skipped: Array.isArray(r.skipped) ? r.skipped.filter(isValidISO) : [],
       doneDates: Array.isArray(r.doneDates) ? r.doneDates.filter(isValidISO) : [],
       reminderAt: isValidTime(r.reminderAt) ? r.reminderAt : null,
+      ...(isStr(r.categoryId) ? { categoryId: r.categoryId } : {}),
     });
   }
   const notes: Note[] = [];
@@ -499,8 +563,43 @@ export function importBackup(
     autoTimeSort: typeof inS.autoTimeSort === 'boolean' ? inS.autoTimeSort : cur.autoTimeSort,
     lastBackupAt: cur.lastBackupAt,
     weekLayout: inS.weekLayout === 'twoDay' ? 'twoDay' : inS.weekLayout === 'week' ? 'week' : cur.weekLayout,
+    paper: ['lined', 'dotted', 'grid', 'plain'].includes(inS.paper as string) ? (inS.paper as Settings['paper']) : cur.paper,
+    paperTone: inS.paperTone === 'white' ? 'white' : inS.paperTone === 'cream' ? 'cream' : cur.paperTone,
+    reduceMotion: typeof inS.reduceMotion === 'boolean' ? inS.reduceMotion : cur.reduceMotion,
+    dayGrid: typeof inS.dayGrid === 'boolean' ? inS.dayGrid : cur.dayGrid,
+    handFont: typeof inS.handFont === 'boolean' ? inS.handFont : cur.handFont,
+    v2: true,
   };
-  return { ok: true, store: { version: 1, entries, recurrences, notes, weekNotes, settings } };
+  return {
+    ok: true,
+    store: { version: 1, entries, recurrences, notes, weekNotes, settings, ...importExtras(s) },
+  };
+}
+
+/** 2.0 alanlarını yedekten okur; bozuk parçalar atlanır, eksikse boş başlar. */
+export function importExtras(s: Record<string, unknown>) {
+  const base = emptyExtras();
+  const arr = <T,>(v: unknown, ok: (x: Record<string, unknown>) => boolean): T[] =>
+    Array.isArray(v) ? (v.filter((x) => isObj(x) && ok(x)) as T[]) : [];
+  const rec = <T,>(v: unknown, ok: (k: string, x: unknown) => boolean): Record<string, T> => {
+    const out: Record<string, T> = {};
+    if (isObj(v)) for (const [k, x] of Object.entries(v)) if (ok(k, x)) out[k] = x as T;
+    return out;
+  };
+  return {
+    categories: Array.isArray(s.categories)
+      ? arr<Category>(s.categories, (x) => isStr(x.id) && isStr(x.name) && isStr(x.color)) : base.categories,
+    important: arr<Important>(s.important, (x) => isStr(x.id) && isStr(x.title) && isValidISO(x.date))
+      .map((x) => ({ ...x, yearly: x.yearly === true, emoji: isStr(x.emoji) ? x.emoji : '📌', note: isStr(x.note) ? x.note : '' })),
+    priorities: rec<Priority[]>(s.priorities, (k, x) => isValidISO(k) && Array.isArray(x)),
+    reviews: rec<Review>(s.reviews, (k, x) => isValidISO(k) && isObj(x)),
+    habits: arr<Habit>(s.habits, (x) => isStr(x.id) && isStr(x.name)),
+    habitLog: rec<ISODate[]>(s.habitLog, (_k, x) => Array.isArray(x)),
+    stickers: rec<Sticker[]>(s.stickers, (k, x) => isValidISO(k) && Array.isArray(x)),
+    ink: rec<InkStroke[]>(s.ink, (k, x) => isValidISO(k) && Array.isArray(x)),
+    // Kapak fotoğrafı cihazdaki dosyadır; yedekte yalnızca söz taşınır.
+    covers: rec<MonthCover>(s.covers, (k, x) => /^\d{4}-\d{2}$/.test(k) && isObj(x)),
+  };
 }
 
 // ---------- CSV ----------

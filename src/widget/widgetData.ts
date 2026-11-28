@@ -4,12 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance } from 'react-native';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import React from 'react';
-import { todayISO } from '../lib/dates';
+import { todayISO, weekDates, weekKey } from '../lib/dates';
+import { WeekData, WeekWidget } from './WeekWidget';
 import { DEFAULT_SETTINGS, Store, emptyStore, itemsForDate } from '../lib/model';
 import { STORE_KEY } from '../storeKey';
 import { TodayWidget, WidgetData } from './TodayWidget';
 
 export const WIDGET_NAME = 'Bugun';
+export const WEEK_WIDGET = 'Hafta';
 
 async function readStore(): Promise<Store> {
   try {
@@ -36,6 +38,22 @@ export function widgetDataFrom(store: Store): WidgetData {
   };
 }
 
+export function weekDataFrom(store: Store): WeekData {
+  const today = todayISO();
+  const mode = store.settings.theme;
+  const dark = mode === 'dark' || (mode === 'system' && Appearance.getColorScheme() === 'dark');
+  const dates = weekDates(today, store.settings.firstDayOfWeek);
+  return {
+    days: dates.map((date) => ({ date, items: itemsForDate(store, date) })), today,
+    priorities: store.priorities?.[weekKey(dates[0])] ?? [],
+    designId: store.settings.designId, dark, locked: !!store.settings.pinHash,
+  };
+}
+
+export async function loadWeekData(): Promise<WeekData> {
+  return weekDataFrom(await readStore());
+}
+
 export async function loadWidgetData(): Promise<WidgetData> {
   return widgetDataFrom(await readStore());
 }
@@ -51,6 +69,11 @@ export async function refreshWidgets(store: Store): Promise<void> {
     await requestWidgetUpdate({
       widgetName: WIDGET_NAME,
       renderWidget: (info) => React.createElement(TodayWidget, { data, maxRows: rowsFor(info.height) }),
+    });
+    const week = weekDataFrom(store);
+    await requestWidgetUpdate({
+      widgetName: WEEK_WIDGET,
+      renderWidget: (info) => React.createElement(WeekWidget, { data: week, height: info.height }),
     });
   } catch {
     // Widget eklenmemişse veya platform desteklemiyorsa sessizce geç.

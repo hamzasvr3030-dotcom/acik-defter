@@ -11,6 +11,8 @@ import { useNav } from '../nav';
 import { useStore } from '../store';
 import { Theme, tx, useTheme } from '../theme';
 import { Icon, IconButton, Screen, Sheet, TopBar } from '../ui';
+import { catColor } from '../lib/defter';
+import { Chip, DecorBar, DecorLayer, PaperPattern, PrioritiesBox, Spine } from './Defter2';
 
 const SWIPE_MIN = 56;
 
@@ -22,19 +24,22 @@ function rowHeight(t: Theme) {
 function RuledRows({ lines, empty }: { lines: React.ReactNode[]; empty?: string }) {
   const t = useTheme();
   const [h, setH] = useState(0);
+  const [w, setW] = useState(0);
   const rh = rowHeight(t);
+  const lined = t.paper === 'lined';
   const rows = Math.max(1, Math.floor(h / rh));
   const overflow = lines.length > rows;
   const shown = overflow ? lines.slice(0, rows - 1) : lines;
   return (
-    <View style={{ flex: 1 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
+    <View style={{ flex: 1 }} onLayout={(e) => { setH(e.nativeEvent.layout.height); setW(e.nativeEvent.layout.width); }}>
+      <PaperPattern w={w} h={h} rh={rh} />
       {h > 0
         ? Array.from({ length: rows }).map((_, i) => (
             <View
               key={i}
               style={{
                 height: rh, justifyContent: 'center',
-                borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.c.border,
+                borderBottomWidth: lined ? StyleSheet.hairlineWidth : 0, borderBottomColor: t.c.border,
               }}
             >
               {i < shown.length ? (
@@ -53,9 +58,12 @@ function RuledRows({ lines, empty }: { lines: React.ReactNode[]; empty?: string 
 
 function ItemLine({ item }: { item: Item }) {
   const t = useTheme();
+  const { store } = useStore();
   const done = item.isTask && item.done;
+  const col = catColor(store, item.categoryId);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}>
+      {col ? <View style={{ width: 3, alignSelf: 'stretch', marginVertical: 4, borderRadius: 2, backgroundColor: col }} /> : null}
       {item.isTask ? (
         <Icon
           name={done ? 'checkmark-circle' : 'ellipse-outline'}
@@ -67,7 +75,7 @@ function ItemLine({ item }: { item: Item }) {
         numberOfLines={1}
         style={[
           tx(t, 'sm', done ? t.c.muted : t.c.text),
-          { flex: 1, textDecorationLine: done ? 'line-through' : 'none' },
+          { flex: 1, textDecorationLine: done ? 'line-through' : 'none', fontFamily: t.hand },
         ]}
       >
         {item.text}
@@ -96,7 +104,7 @@ function DayCell({ date, today }: { date: ISODate; today: ISODate }) {
       accessibilityHint="Günü açıp kayıt yazmak için dokunun"
       style={({ pressed }) => ({
         flex: 1, paddingHorizontal: t.space[3], paddingTop: t.space[2],
-        backgroundColor: pressed ? t.c.surface : 'transparent',
+        backgroundColor: pressed ? t.c.surface : isToday ? t.c.terra + '12' : 'transparent',
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], marginBottom: t.space[1] }}>
@@ -106,7 +114,7 @@ function DayCell({ date, today }: { date: ISODate; today: ISODate }) {
             height: Math.round((t.space[6] - t.space[1]) * t.scale),
             paddingHorizontal: t.space[1], borderRadius: t.radius.pill,
             alignItems: 'center', justifyContent: 'center',
-            backgroundColor: isToday ? t.c.accent : 'transparent',
+            backgroundColor: isToday ? t.c.terra : 'transparent',
           }}
         >
           <Text style={[tx(t, 'lg', isToday ? t.c.onAccent : t.c.text), { lineHeight: undefined }]}>
@@ -116,7 +124,7 @@ function DayCell({ date, today }: { date: ISODate; today: ISODate }) {
         <Text
           numberOfLines={1}
           style={[
-            tx(t, 'xs', isToday || weekend ? t.c.accent : t.c.muted),
+            tx(t, 'xs', isToday ? t.c.terra : weekend ? t.c.accent : t.c.muted),
             { flex: 1, textTransform: 'uppercase', letterSpacing: 0.6 },
           ]}
         >
@@ -169,7 +177,7 @@ function WeekNoteCell({ dates }: { dates: ISODate[] }) {
 export function WeekScreen() {
   const t = useTheme();
   const nav = useNav();
-  const { store } = useStore();
+  const { store, update } = useStore();
   const { width } = useWindowDimensions();
   const first = store.settings.firstDayOfWeek;
   const twoDay = store.settings.weekLayout === 'twoDay';
@@ -191,15 +199,22 @@ export function WeekScreen() {
     return () => clearInterval(id);
   }, []);
 
+  const [deco, setDeco] = useState<'off' | 'stickers' | 'pen'>('off');
+  const wk = weekKey(dates[0]);
   const x = useRef(new Animated.Value(0)).current;
   const busy = useRef(false);
-  const live = useRef({ anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step });
-  live.current = { anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step };
+  const live = useRef({ anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step, reduce: store.settings.reduceMotion, deco });
+  live.current = { anchor: nav.anchor, width, setAnchor: nav.setAnchor, dur: t.motion.base, step, reduce: store.settings.reduceMotion, deco };
 
   const turn = useRef((dir: 1 | -1) => {
     if (busy.current) return;
+    if (live.current.reduce) {
+      live.current.setAnchor(addDays(live.current.anchor, live.current.step * dir));
+      return;
+    }
     busy.current = true;
-    const { width: w, dur } = live.current;
+    const { width: w } = live.current;
+    const dur = live.current.dur * 1.6;
     Animated.timing(x, { toValue: -dir * w, duration: dur, useNativeDriver: true }).start(() => {
       live.current.setAnchor(addDays(live.current.anchor, live.current.step * dir));
       x.setValue(dir * w);
@@ -212,9 +227,9 @@ export function WeekScreen() {
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_e, g) =>
-        !busy.current && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+        !busy.current && live.current.deco === 'off' && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
       onPanResponderMove: (_e, g) => {
-        if (!busy.current) x.setValue(g.dx);
+        if (!busy.current && !live.current.reduce) x.setValue(g.dx);
       },
       onPanResponderRelease: (_e, g) => {
         if (g.dx <= -SWIPE_MIN) turn(1);
@@ -261,6 +276,8 @@ export function WeekScreen() {
         right={
           <>
             <IconButton name="search" label="Ara" onPress={() => nav.push({ name: 'search' })} />
+            <IconButton name="happy-outline" label="Süsle: çıkartma, washi bant, kalem" color={deco !== 'off' ? t.c.accent : t.c.muted} onPress={() => setDeco(deco === 'off' ? 'stickers' : 'off')} />
+            <IconButton name="ribbon-outline" label="Haftalık değerlendirme" onPress={() => nav.push({ name: 'review', date: dates[0] })} />
             <IconButton
               name={onThisWeek ? 'home' : 'home-outline'}
               label={twoDay ? 'Bugüne dön' : 'Bu haftaya dön'}
@@ -270,10 +287,16 @@ export function WeekScreen() {
           </>
         }
       />
+      {!twoDay ? <PrioritiesBox wk={wk} /> : null}
       <View style={{ flex: 1, overflow: 'hidden' }} {...pan.panHandlers}>
         <Animated.View
           style={{
-            flex: 1, flexDirection: 'row', transform: [{ translateX: x }],
+            flex: 1, flexDirection: 'row',
+            transform: store.settings.reduceMotion ? [] : [
+              { perspective: 1400 },
+              { translateX: x },
+              { rotateY: x.interpolate({ inputRange: [-Math.max(1, width), 0, Math.max(1, width)], outputRange: ['28deg', '0deg', '-28deg'] }) },
+            ],
             borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border,
           }}
         >
@@ -296,7 +319,7 @@ export function WeekScreen() {
               </React.Fragment>
             ))}
           </View>
-          <View style={[{ width: StyleSheet.hairlineWidth }, divider]} />
+          <Spine />
           <View style={{ flex: 1 }}>
             {rightCol.map((d) => (
               <React.Fragment key={d}>
@@ -308,6 +331,7 @@ export function WeekScreen() {
           </View>
           </>
           )}
+          <DecorLayer wk={wk} mode={deco} />
         </Animated.View>
       </View>
       <View
@@ -317,11 +341,16 @@ export function WeekScreen() {
         }}
       >
         <IconButton name="chevron-back" label={twoDay ? 'Önceki iki gün' : 'Önceki hafta'} onPress={() => turn(-1)} />
-        <Text style={tx(t, 'xs', t.c.muted)}>
-          {parts(dates[0]).d} – {parts(dates[dates.length - 1]).d} · sayfayı çevirmek için kaydırın
-        </Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Chip label="Yedi gün" on={!twoDay} onPress={() => update((s) => ({ ...s, settings: { ...s.settings, weekLayout: 'week' } }))} />
+          <Chip label="İki gün" on={twoDay} onPress={() => update((s) => ({ ...s, settings: { ...s.settings, weekLayout: 'twoDay' } }))} />
+          <Chip label="Ay" on={false} onPress={() => nav.setTab('month')} />
+          <Chip label="Yıl" on={false} onPress={() => nav.push({ name: 'year' })} />
+        </View>
         <IconButton name="chevron-forward" label={twoDay ? 'Sonraki iki gün' : 'Sonraki hafta'} onPress={() => turn(1)} />
       </View>
+
+      <DecorBar wk={wk} mode={deco} setMode={setDeco} />
 
       <Sheet visible={picker} onClose={() => setPicker(false)} title="Tarihe git">
         <MonthGrid

@@ -17,6 +17,7 @@ import {
   BackupScreen, DesignScreen, LockScreen, PinSetScreen, SettingsScreen,
 } from './src/screens/SettingsScreens';
 import { WeekScreen } from './src/screens/WeekScreen';
+import { CategoriesScreen, ImportantScreen, ReviewScreen, TemplatesScreen, YearScreen } from './src/screens/Defter2';
 import { StoreProvider, useStore } from './src/store';
 import { ThemeContext, makeTheme, tx, useTheme } from './src/theme';
 import { Icon, IconName } from './src/ui';
@@ -171,6 +172,21 @@ function Root() {
         break;
       case 'privacy':
         screen = <PrivacyScreen />;
+        break;
+      case 'year':
+        screen = <YearScreen />;
+        break;
+      case 'important':
+        screen = <ImportantScreen />;
+        break;
+      case 'review':
+        screen = <ReviewScreen key={top.date} date={top.date} />;
+        break;
+      case 'categories':
+        screen = <CategoriesScreen />;
+        break;
+      case 'templates':
+        screen = <TemplatesScreen />;
         break;
     }
   } else {

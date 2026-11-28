@@ -6,17 +6,23 @@ import {
 import { ISODate, addDays, formatLong, formatShort, todayISO } from '../lib/dates';
 import {
   Item, RULE_LABEL, Rule, addEntry, deleteEntry, deleteRecurrence, itemsForDate,
-  makeRecurring, moveEntry, skipOccurrence, toggleDone, toggleTask, updateEntry,
+  makeRecurring, moveEntry, newId, skipOccurrence, toggleDone, toggleTask, updateEntry,
   updateRecurrence,
 } from '../lib/model';
 import { cancelReminder, ensureReady, scheduleReminder } from '../notify';
+import { MonthGrid } from '../components/MonthGrid';
+import { addRecurrence, catColor, categoryByName, setItemCategory } from '../lib/defter';
+import { minusMinutes, parseNL } from '../lib/nl';
+import { parts as dparts } from '../lib/dates';
+import { timeOf as itemTime } from '../lib/model';
+import { DayGrid, ParsedPreview } from './Defter2';
 import { useStore } from '../store';
 import { tx, useTheme } from '../theme';
 import {
   Button, Checkbox, Divider, EmptyState, Icon, IconButton, Screen, SettingRow, Sheet, TopBar,
 } from '../ui';
 
-type SheetMode = 'actions' | 'repeat' | 'time';
+type SheetMode = 'actions' | 'repeat' | 'time' | 'cat' | 'move';
 type Sort = 'order' | 'open' | 'az';
 
 const SORT_LABEL: Record<Sort, string> = {
@@ -47,6 +53,10 @@ export function DayView({
   const [mode, setMode] = useState<SheetMode>('actions');
   const [sort, setSort] = useState<Sort>('order');
   const [hour, setHour] = useState(9);
+  const [ym, setYm] = useState(() => ({ y: dparts(date).y, m: dparts(date).m }));
+  const parsed = useMemo(() => (editing || !text.trim() ? null : parseNL(text, date, todayISO())), [text, editing, date]);
+  const smart = parsed && parsed.understood ? parsed : null;
+  const grid = store.settings.dayGrid;
   const [minute, setMinute] = useState(0);
 
   const raw = useMemo(() => itemsForDate(store, date), [store, date]);
@@ -97,8 +107,33 @@ export function DayView({
       return;
     }
     if (!clean) return;
-    update((s) => addEntry(s, date, clean, Date.now()));
+    const p = parseNL(clean, date, todayISO());
+    if (!p.understood) {
+      update((s) => addEntry(s, date, clean, Date.now()));
+      setText('');
+      return;
+    }
+    const body = (p.time ? p.time + ' ' : '') + p.title;
+    const remindAt = p.time && p.remind !== null ? minusMinutes(p.time, p.remind) : null;
+    let entryId: string | null = null;
+    update((s0) => {
+      let s = s0;
+      let catId: string | undefined;
+      if (p.category) { const r = categoryByName(s, p.category); s = r.store; catId = r.id; }
+      if (p.rule) return addRecurrence(s, body, p.rule, p.date, { categoryId: catId, reminderAt: remindAt });
+      const id = newId();
+      entryId = id;
+      s = addEntry(s, p.date, body, Date.now(), id);
+      return catId ? updateEntry(s, id, { categoryId: catId }, Date.now()) : s;
+    });
     setText('');
+    if (remindAt && !p.rule) {
+      const id = entryId;
+      void scheduleReminder(p.date, remindAt, body).then((res) => {
+        if (res.ok && id) update((s) => updateEntry(s, id, { reminderAt: remindAt, notificationId: res.id }, Date.now()));
+      });
+    } else if (remindAt && p.rule) void ensureReady();
+    if (p.date !== date && !p.rule) Alert.alert('Eklendi', `“${p.title}” ${formatLong(p.date)} gününe yazıldı.`);
   };
 
   const startEdit = (item: Item) => {
@@ -235,7 +270,11 @@ export function DayView({
       <TopBar
         title={title ?? formatLong(date)}
         onBack={onBack}
-        right={<IconButton name="clipboard-outline" label="Panodan yapıştır" onPress={paste} />}
+        right={<>
+          <IconButton name={grid ? 'list-outline' : 'time-outline'} label={grid ? 'Liste görünümü' : 'Saat ızgarası'} color={grid ? t.c.accent : t.c.muted}
+            onPress={() => update((s) => ({ ...s, settings: { ...s.settings, dayGrid: !s.settings.dayGrid } }))} />
+          <IconButton name="clipboard-outline" label="Panodan yapıştır" onPress={paste} />
+        </>}
       />
       <View
         style={{
@@ -251,7 +290,7 @@ export function DayView({
           submitBehavior="submit"
           returnKeyType="done"
           autoFocus={!!onBack}
-          placeholder={editing ? 'Kaydı düzenleyin' : 'Yeni kayıt yazın…'}
+          placeholder={editing ? 'Kaydı düzenleyin' : 'ör. yarın 15:00 dişçi #okul'}
           placeholderTextColor={t.c.muted}
           accessibilityLabel={editing ? 'Kaydı düzenle' : 'Yeni kayıt'}
           maxLength={500}
@@ -274,6 +313,7 @@ export function DayView({
         />
       </View>
 
+      {smart ? <ParsedPreview p={smart} catName={smart.category} /> : null}
       {showSort || tasks.length > 0 ? (
         <View
           style={{
@@ -297,6 +337,7 @@ export function DayView({
       ) : null}
       <Divider />
 
+      {grid ? <DayGrid date={date} items={raw} onOpen={openActions} timeOf={itemTime} /> : (
       <FlatList
         data={items}
         keyExtractor={(i) => i.key}
@@ -315,6 +356,7 @@ export function DayView({
                 minHeight: t.size.bar, gap: t.space[2],
                 borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.c.border,
                 backgroundColor: isEditing ? t.c.surface : 'transparent',
+                borderLeftWidth: 4, borderLeftColor: catColor(store, item.categoryId) ?? 'transparent',
               }}
             >
               {item.isTask ? (
@@ -335,7 +377,7 @@ export function DayView({
                 <Text
                   style={[
                     tx(t, 'base', done ? t.c.muted : t.c.text),
-                    { textDecorationLine: done ? 'line-through' : 'none' },
+                    { textDecorationLine: done ? 'line-through' : 'none', fontFamily: t.hand },
                   ]}
                 >
                   {item.text}
@@ -358,13 +400,14 @@ export function DayView({
           );
         }}
       />
+      )}
 
       <Sheet
         visible={!!active}
         onClose={close}
         title={
           mode === 'repeat' ? 'Ne sıklıkla tekrarlansın?'
-            : mode === 'time' ? 'Hatırlatma saati' : active?.text
+            : mode === 'time' ? 'Hatırlatma saati' : mode === 'cat' ? 'Kategori' : mode === 'move' ? 'Hangi güne taşınsın?' : active?.text
         }
       >
         {active && mode === 'actions' ? (
@@ -393,9 +436,12 @@ export function DayView({
                 onPress={() => clearReminder(active)}
               />
             ) : null}
+            <SettingRow icon="pricetag-outline" label="Kategori"
+              value={store.categories.find((c) => c.id === active.categoryId)?.name ?? 'Yok'} onPress={() => setMode('cat')} />
             {active.kind === 'entry' ? (
               <>
                 <SettingRow icon="repeat" label="Tekrarla" onPress={() => setMode('repeat')} />
+                <SettingRow icon="calendar-number-outline" label="Başka güne taşı…" onPress={() => { setYm({ y: dparts(active.date).y, m: dparts(active.date).m }); setMode('move'); }} />
                 <SettingRow
                   icon="arrow-forward-outline"
                   label="Ertesi güne taşı"
@@ -431,6 +477,26 @@ export function DayView({
                 onPress={() => removeSeries(active)}
               />
             ) : null}
+          </View>
+        ) : null}
+
+        {active && mode === 'cat' ? (
+          <View>
+            <SettingRow label="Kategori yok" onPress={() => { close(); update((s) => setItemCategory(s, active.kind, active.id, undefined)); }} />
+            {store.categories.map((c) => (
+              <Pressable key={c.id} onPress={() => { close(); update((s) => setItemCategory(s, active.kind, active.id, c.id)); }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], minHeight: t.size.bar }}>
+                <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.color }} />
+                <Text style={[tx(t, 'base'), { flex: 1 }]}>{c.name}</Text>
+                {active.categoryId === c.id ? <Icon name="checkmark" color={t.c.accent} /> : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {active && mode === 'move' ? (
+          <View style={{ paddingBottom: t.space[3] }}>
+            <MonthGrid year={ym.y} month={ym.m} onChangeMonth={(y, m) => setYm({ y, m })} selected={active.date} onPick={(d) => move(active, d)} />
           </View>
         ) : null}
 

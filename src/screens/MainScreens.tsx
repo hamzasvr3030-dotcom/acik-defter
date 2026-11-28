@@ -5,6 +5,7 @@ import {
   Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { MonthGrid } from '../components/MonthGrid';
+import { MonthCover } from './Defter2';
 import { ISODate, formatLong, formatShort, parts, todayISO } from '../lib/dates';
 import {
   Note, NoteKind, RULE_LABEL, Rule, deleteNote, deleteRecurrence, itemsForDate, newId,
@@ -48,6 +49,7 @@ export function MonthScreen() {
         }
       />
       <ScrollView>
+        <MonthCover y={ym.y} m={ym.m} />
         <MonthGrid
           year={ym.y}
           month={ym.m}
