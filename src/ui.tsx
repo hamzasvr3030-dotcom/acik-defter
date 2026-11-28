@@ -2,7 +2,7 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import {
+import { Keyboard,
   KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -189,6 +189,13 @@ export function Sheet({
 }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const [kb, setKb] = React.useState(0);
+  React.useEffect(() => {
+    if (!visible) { setKb(0); return; }
+    const sh = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const hd = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { sh.remove(); hd.remove(); };
+  }, [visible]);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -201,8 +208,8 @@ export function Sheet({
         <View
           style={{
             backgroundColor: t.c.raised, borderTopLeftRadius: t.radius.lg,
-            borderTopRightRadius: t.radius.lg, paddingBottom: insets.bottom + t.space[2],
-            maxHeight: '85%',
+            borderTopRightRadius: t.radius.lg, paddingBottom: kb ? t.space[2] : insets.bottom + t.space[2],
+            marginBottom: kb, maxHeight: kb ? '60%' : '85%',
           }}
         >
           <View
