@@ -73,7 +73,7 @@ export async function refreshWidgets(store: Store): Promise<void> {
     const week = weekDataFrom(store);
     await requestWidgetUpdate({
       widgetName: WEEK_WIDGET,
-      renderWidget: (info) => React.createElement(WeekWidget, { data: week, height: info.height }),
+      renderWidget: (info) => React.createElement(WeekWidget, { data: week, height: info.height, width: info.width }),
     });
   } catch {
     // Widget eklenmemişse veya platform desteklemiyorsa sessizce geç.

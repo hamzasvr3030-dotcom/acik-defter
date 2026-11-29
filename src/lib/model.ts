@@ -79,6 +79,7 @@ export interface Settings {
   dayGrid: boolean;
   /** Kayıt metinlerinde defter yazı tipi (Gelasio). */
   handFont: boolean;
+  userName: string;
   /** 2.0 görünümüne bir kez geçildi mi. */
   v2: boolean;
 }
@@ -121,6 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reduceMotion: false,
   dayGrid: false,
   handFont: true,
+  userName: '',
   v2: true,
 };
 
@@ -568,6 +570,7 @@ export function importBackup(
     reduceMotion: typeof inS.reduceMotion === 'boolean' ? inS.reduceMotion : cur.reduceMotion,
     dayGrid: typeof inS.dayGrid === 'boolean' ? inS.dayGrid : cur.dayGrid,
     handFont: typeof inS.handFont === 'boolean' ? inS.handFont : cur.handFont,
+    userName: typeof inS.userName === 'string' ? inS.userName.slice(0, 24) : cur.userName,
     v2: true,
   };
   return {

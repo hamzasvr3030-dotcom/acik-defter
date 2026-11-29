@@ -194,7 +194,7 @@ function Root() {
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
           {tab === 'week' ? <WeekScreen /> : null}
-          {tab === 'today' ? <DayView key={today} date={today} title="Bugün" showSort /> : null}
+          {tab === 'today' ? <DayView key={today} date={today} title={store.settings.userName?.trim() ? `Merhaba, ${store.settings.userName.trim()}` : 'Bugün'} showSort /> : null}
           {tab === 'month' ? <MonthScreen /> : null}
           {tab === 'notes' ? <NotesScreen /> : null}
         </View>

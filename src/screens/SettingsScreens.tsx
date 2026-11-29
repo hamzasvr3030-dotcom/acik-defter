@@ -111,6 +111,12 @@ export function SettingsScreen() {
     <Screen>
       <TopBar title="Ayarlar" onBack={nav.pop} />
       <ScrollView contentContainerStyle={{ paddingBottom: t.space[6] }}>
+        <SectionTitle>Sen</SectionTitle>
+        <View style={{ paddingHorizontal: t.space[4], paddingBottom: t.space[2] }}>
+          <TextInput value={s.userName ?? ''} onChangeText={(v) => set({ userName: v.slice(0, 24) })} placeholder="Adın (Bugün sayfasında selamlanırsın)"
+            placeholderTextColor={t.c.muted} style={[tx(t, 'base'), inputStyle(t)]} />
+        </View>
+
         <SectionTitle>Görünüm</SectionTitle>
         <SettingRow icon="contrast-outline" label="Tema" value={THEME_LABEL[s.theme]} onPress={() => setPicker('theme')} />
         <SettingRow icon="color-palette-outline" label="Sayfa tasarımı" value={design.name} onPress={() => nav.push({ name: 'design' })} />

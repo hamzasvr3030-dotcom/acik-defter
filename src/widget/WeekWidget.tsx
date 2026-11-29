@@ -28,10 +28,10 @@ function colors(designId: string, dark: boolean) {
     : { bg: d.bg, text: designId === 'defter' ? tokens.color.ink : L.text, muted: L['text-muted'], accent: d.accent, border: d.border, terra: tokens.color.terra.light };
 }
 
-function Day({ day, c, today, rows }: { day: { date: ISODate; items: Item[] }; c: ReturnType<typeof colors>; today: ISODate; rows: number }) {
+function Day({ day, c, today, rows, w }: { day: { date: ISODate; items: Item[] }; c: ReturnType<typeof colors>; today: ISODate; rows: number; w: number }) {
   const isToday = day.date === today;
   return (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column', padding: 4, backgroundColor: (isToday ? c.terra + '1f' : '#00000000') as Hex, borderRadius: 6 }}>
+    <FlexWidget style={{ width: w, height: 'match_parent', flexDirection: 'column', padding: 4, backgroundColor: (isToday ? c.terra + '1f' : '#00000000') as Hex, borderRadius: 6 }}>
       <TextWidget text={`${DAYS_SHORT[dayOfWeek(day.date)].toLocaleUpperCase('tr')} ${parts(day.date).d}`}
         style={{ fontSize: 11, fontWeight: '700', color: (isToday ? c.terra : c.accent) as Hex }} />
       {day.items.slice(0, rows).map((i) => (
@@ -43,8 +43,9 @@ function Day({ day, c, today, rows }: { day: { date: ISODate; items: Item[] }; c
   );
 }
 
-export function WeekWidget({ data, height = 400 }: { data: WeekData; height?: number }) {
+export function WeekWidget({ data, height = 400, width = 300 }: { data: WeekData; height?: number; width?: number }) {
   const c = colors(data.designId, data.dark);
+  const colW = Math.floor((width - 20) / 2);
   const rows = Math.max(1, Math.min(5, Math.floor((height - 120) / 4 / 16)));
   const pr = data.priorities.filter((p) => p.text.trim());
   const pairs: { date: ISODate; items: Item[] }[][] = [];
@@ -61,8 +62,7 @@ export function WeekWidget({ data, height = 400 }: { data: WeekData; height?: nu
           ) : null}
           {pairs.map((p, k) => (
             <FlexWidget key={k} style={{ flex: 1, flexDirection: 'row', width: 'match_parent', borderTopWidth: k ? 1 : 0, borderColor: c.border as Hex }}>
-              {p.map((d) => <Day key={d.date} day={d} c={c} today={data.today} rows={rows} />)}
-              {p.length === 1 ? <FlexWidget style={{ flex: 1 }} /> : null}
+              {p.map((d) => <Day key={d.date} day={d} c={c} today={data.today} rows={rows} w={colW} />)}
             </FlexWidget>
           ))}
         </FlexWidget>

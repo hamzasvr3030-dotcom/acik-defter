@@ -7,7 +7,7 @@ import { WeekWidget } from './WeekWidget';
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   if (props.widgetInfo.widgetName === WEEK_WIDGET) {
     if (['WIDGET_ADDED', 'WIDGET_UPDATE', 'WIDGET_RESIZED'].includes(props.widgetAction)) {
-      props.renderWidget(<WeekWidget data={await loadWeekData()} height={props.widgetInfo.height} />);
+      props.renderWidget(<WeekWidget data={await loadWeekData()} height={props.widgetInfo.height} width={props.widgetInfo.width} />);
     }
     return;
   }
