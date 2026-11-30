@@ -26,6 +26,7 @@ import {
   cancelAllReminders, forgetRecurringPlans, scheduleReminder, syncRecurringReminders,
 } from '../notify';
 import { useStore } from '../store';
+import { rotaReady, syncRota } from '../lib/ecosync';
 import { DESIGNS, FONTS, FONT_SCALES, designColors, tx, useTheme } from '../theme';
 import {
   Button, Icon, OptionRow, Screen, SectionTitle, SettingRow, Sheet, TopBar,
@@ -134,6 +135,16 @@ export function SettingsScreen() {
         <SettingRow icon="grid-outline" label="Yıl görünümü" onPress={() => nav.push({ name: 'year' })} />
         <SettingRow icon="school-outline" label="Şablonlar" hint="Ders programı, sınav haftası, tatil haftası" onPress={() => nav.push({ name: 'templates' })} />
         <SettingRow icon="ribbon-outline" label="Haftalık değerlendirme" hint="Pazar ritüeli, alışkanlık ızgarası, toplu taşıma" onPress={() => nav.push({ name: 'review', date: nav.anchor })} />
+
+        <SettingRow icon="sync-outline" label="Rota ile görev eşitle"
+          hint={rotaReady() ? 'Rota görevleri deftere, defterdeki görevler Rota\'ya; tamamlananlar iki yönde' : 'Rota yüklü değil'}
+          onPress={async () => {
+            if (!rotaReady()) { Alert.alert('Rota bulunamadı', 'Önce Kasa\'dan Rota\'yı kur.'); return; }
+            const r = await syncRota(store, todayISO(), Date.now());
+            if (r.error) { Alert.alert('Eşitlenemedi', r.error.includes('Ekosistem') ? 'Rota\'yı güncelle (2.1.1 ve sonrası Açık Defter\'e izin verir).' : r.error); return; }
+            update(() => r.store);
+            Alert.alert('Rota ile eşitlendi', `${r.imported} görev geldi · ${r.updated} güncellendi · ${r.sent} görev Rota\'ya gitti`);
+          }} />
 
         <SectionTitle>Takvim</SectionTitle>
         <SettingRow icon="calendar-outline" label="Haftanın ilk günü" value={firstDay.label} onPress={() => setPicker('firstDay')} />

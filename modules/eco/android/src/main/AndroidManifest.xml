@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <provider android:authorities="com.rota.app.eco" />
+    <provider android:authorities="com.nusha.okuyucu.eco" />
+  </queries>
+</manifest>

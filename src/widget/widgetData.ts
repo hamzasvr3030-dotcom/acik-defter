@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance } from 'react-native';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import React from 'react';
-import { todayISO, weekDates, weekKey } from '../lib/dates';
+import { addDays, todayISO, weekDates, weekKey } from '../lib/dates';
 import { WeekData, WeekWidget } from './WeekWidget';
 import { DEFAULT_SETTINGS, Store, emptyStore, itemsForDate } from '../lib/model';
 import { STORE_KEY } from '../storeKey';
@@ -12,6 +12,7 @@ import { TodayWidget, WidgetData } from './TodayWidget';
 
 export const WIDGET_NAME = 'Bugun';
 export const WEEK_WIDGET = 'Hafta';
+export const TOMORROW_WIDGET = 'Yarin';
 
 async function readStore(): Promise<Store> {
   try {
@@ -24,8 +25,8 @@ async function readStore(): Promise<Store> {
   }
 }
 
-export function widgetDataFrom(store: Store): WidgetData {
-  const date = todayISO();
+export function widgetDataFrom(store: Store, offset = 0): WidgetData {
+  const date = addDays(todayISO(), offset);
   const mode = store.settings.theme;
   const dark = mode === 'dark' || (mode === 'system' && Appearance.getColorScheme() === 'dark');
   return {
@@ -54,8 +55,8 @@ export async function loadWeekData(): Promise<WeekData> {
   return weekDataFrom(await readStore());
 }
 
-export async function loadWidgetData(): Promise<WidgetData> {
-  return widgetDataFrom(await readStore());
+export async function loadWidgetData(offset = 0): Promise<WidgetData> {
+  return widgetDataFrom(await readStore(), offset);
 }
 
 function rowsFor(height: number) {
@@ -69,6 +70,11 @@ export async function refreshWidgets(store: Store): Promise<void> {
     await requestWidgetUpdate({
       widgetName: WIDGET_NAME,
       renderWidget: (info) => React.createElement(TodayWidget, { data, maxRows: rowsFor(info.height) }),
+    });
+    const tom = widgetDataFrom(store, 1);
+    await requestWidgetUpdate({
+      widgetName: TOMORROW_WIDGET,
+      renderWidget: (info) => React.createElement(TodayWidget, { data: tom, maxRows: rowsFor(info.height), tomorrow: true }),
     });
     const week = weekDataFrom(store);
     await requestWidgetUpdate({

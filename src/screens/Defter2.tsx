@@ -21,6 +21,7 @@ import {
   toggleHabit, undoInk, updateSticker, upcomingImportant, weekSummary,
 } from '../lib/defter';
 import { Item, RULE_LABEL, Sticker, datesWithItems, newId } from '../lib/model';
+import { nushaExams, nushaReady } from '../lib/ecosync';
 import type { Parsed } from '../lib/nl';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -708,6 +709,14 @@ export function TemplatesScreen() {
               </View>
             ))}
             <Button label="Sınav ekle" variant="secondary" icon="add" onPress={() => setExams([...exams, { name: '', date: addDays(exams[exams.length - 1]?.date ?? today, 1), time: '09:00' }])} />
+            {nushaReady() ? (
+              <Button label="Nüsha'daki sınavları al" variant="secondary" icon="school-outline" onPress={async () => {
+                const r = await nushaExams();
+                if (r.error) { Alert.alert('Alınamadı', r.error.includes('Ekosistem') ? 'Nüsha\'yı güncelle (2.1.1 ve sonrası Açık Defter\'e izin verir).' : r.error); return; }
+                if (!r.exams.length) { Alert.alert('Sınav yok', 'Nüsha\'da yaklaşan sınav tanımlı değil.'); return; }
+                setExams([...exams.filter((e) => e.name.trim()), ...r.exams]);
+              }} />
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
               <Text style={[tx(t, 'base'), { flex: 1 }]}>Her sınavdan önce kaç gün çalışma?</Text>
               <TextInput value={study} onChangeText={(v) => setStudy(v.replace(/\D/g, '').slice(0, 1))} keyboardType="number-pad" style={[tx(t, 'base'), inputStyle(t), { width: 56 }]} />

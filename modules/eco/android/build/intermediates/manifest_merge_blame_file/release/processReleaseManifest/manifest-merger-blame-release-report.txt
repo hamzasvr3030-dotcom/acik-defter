@@ -1,0 +1,19 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="expo.modules.eco" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+5-->INJECTED
+5-->INJECTED
+6
+7    <queries>
+7-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:2:3-5:13
+8        <provider android:authorities="com.rota.app.eco" />
+8-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:3:5-56
+8-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:3:15-53
+9        <provider android:authorities="com.nusha.okuyucu.eco" />
+9-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:5-61
+9-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:15-58
+10    </queries>
+11
+12</manifest>

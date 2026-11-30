@@ -1,0 +1,9 @@
+expo.modules.eco-pngs-0 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\generated\res\pngs\release
+expo.modules.eco-updated_navigation_xml-1 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\generated\updated_navigation_xml\release
+expo.modules.eco-mergeReleaseResources-2 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+expo.modules.eco-mergeReleaseResources-3 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+expo.modules.eco-release-4 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\intermediates\merged_res\release\mergeReleaseResources
+expo.modules.eco-release-5 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\build\intermediates\packaged_res\release\packageReleaseResources
+expo.modules.eco-main-6 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\res
+expo.modules.eco-release-7 C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\release\res
+gradleHome-0 C:\Users\hamza\.gradle

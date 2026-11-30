@@ -29,7 +29,7 @@ function colors(designId: string, dark: boolean) {
     : { bg: d.bg, text: L.text, muted: L['text-muted'], accent: d.accent, success: L.success, border: d.border };
 }
 
-export function TodayWidget({ data, maxRows = 6 }: { data: WidgetData; maxRows?: number }) {
+export function TodayWidget({ data, maxRows = 6, tomorrow = false }: { data: WidgetData; maxRows?: number; tomorrow?: boolean }) {
   const c = colors(data.designId, data.dark);
   const p = parts(data.date);
   const shown = data.locked ? [] : data.items.slice(0, maxRows);
@@ -49,7 +49,7 @@ export function TodayWidget({ data, maxRows = 6 }: { data: WidgetData; maxRows?:
         <TextWidget text={String(p.d)} style={{ fontSize: 28, fontWeight: '700', color: c.accent as Hex }} />
         <FlexWidget style={{ flexDirection: 'column', marginLeft: 10, flex: 1 }}>
           <TextWidget
-            text={DAYS[dayOfWeek(data.date)].toLocaleUpperCase('tr')}
+            text={(tomorrow ? 'YARIN · ' : '') + DAYS[dayOfWeek(data.date)].toLocaleUpperCase('tr')}
             style={{ fontSize: 12, fontWeight: '700', color: c.accent as Hex, letterSpacing: 0.06 }}
           />
           <TextWidget text={`${MONTHS[p.m - 1]} ${p.y}`} style={{ fontSize: 12, color: c.muted as Hex }} />
@@ -64,7 +64,7 @@ export function TodayWidget({ data, maxRows = 6 }: { data: WidgetData; maxRows?:
       {data.locked ? (
         <TextWidget text={`${APP_NAME} kilitli. Görmek için dokunun.`} style={{ fontSize: 14, color: c.muted as Hex }} />
       ) : shown.length === 0 ? (
-        <TextWidget text="Bugün için kayıt yok. Eklemek için dokunun." style={{ fontSize: 14, color: c.muted as Hex }} />
+        <TextWidget text={tomorrow ? 'Yarın için kayıt yok — boş bir gün.' : 'Bugün için kayıt yok. Eklemek için dokunun.'} style={{ fontSize: 14, color: c.muted as Hex }} />
       ) : (
         <FlexWidget style={{ flexDirection: 'column', width: 'match_parent' }}>
           {shown.map((i) => {
