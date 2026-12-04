@@ -82,6 +82,8 @@ export interface Settings {
   userName: string;
   /** Rota ile açılışta ve her dakika kendiliğinden eşitle. */
   rotaAuto: boolean;
+  /** Ders programı planı bir kez kendiliğinden kuruldu mu. */
+  programSeeded: boolean;
   /** 2.0 görünümüne bir kez geçildi mi. */
   v2: boolean;
 }
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS: Settings = {
   handFont: true,
   userName: '',
   rotaAuto: true,
+  programSeeded: false,
   v2: true,
 };
 
@@ -575,6 +578,7 @@ export function importBackup(
     handFont: typeof inS.handFont === 'boolean' ? inS.handFont : cur.handFont,
     userName: typeof inS.userName === 'string' ? inS.userName.slice(0, 24) : cur.userName,
     rotaAuto: typeof inS.rotaAuto === 'boolean' ? inS.rotaAuto : cur.rotaAuto,
+    programSeeded: typeof inS.programSeeded === 'boolean' ? inS.programSeeded : cur.programSeeded,
     v2: true,
   };
   return {

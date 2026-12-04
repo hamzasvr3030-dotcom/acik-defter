@@ -17,7 +17,7 @@ import {
   BackupScreen, DesignScreen, LockScreen, PinSetScreen, SettingsScreen,
 } from './src/screens/SettingsScreens';
 import { WeekScreen } from './src/screens/WeekScreen';
-import { ProgramScreen, WikiScreen } from './src/screens/Eco3';
+import { ProgramScreen, seedMyProgram } from './src/screens/Eco3';
 import { useRotaAuto } from './src/rotaAuto';
 import { CategoriesScreen, ImportantScreen, ReviewScreen, TemplatesScreen, YearScreen } from './src/screens/Defter2';
 import { StoreProvider, useStore } from './src/store';
@@ -67,6 +67,17 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
 function Root() {
   const { store, loadError, update } = useStore();
   const rotaMsg = useRotaAuto(store, update);
+
+  // Ders programı + takım çalışması + çalışma planı: ilk açılışta bir kez kendiliğinden kurulur.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || store.settings.programSeeded) return;
+    seeded.current = true;
+    if (store.recurrences.some((r) => r.text.includes('🎓 '))) { update((s) => ({ ...s, settings: { ...s.settings, programSeeded: true } })); return; }
+    let n = 0;
+    update((s) => { const r = seedMyProgram(s); n = r.n; return r.store; });
+    setTimeout(() => Alert.alert('Ders programın kuruldu', `${n} haftalık blok yerleşti: dersler (9 Ocak'a kadar), takım çalışması (Pzt–Cum 18:00–19:45, Cmt 10:00–13:00; finallerde ara) ve alttan derslere öncelikli çalışma blokları. Hafta sayfasında görürsün.`), 600);
+  }, [store.settings.programSeeded, store.recurrences, update]);
   const systemDark = useColorScheme() === 'dark';
   const theme = useMemo(() => makeTheme(store.settings, systemDark), [store.settings, systemDark]);
 
@@ -193,9 +204,6 @@ function Root() {
         break;
       case 'program':
         screen = <ProgramScreen />;
-        break;
-      case 'wiki':
-        screen = <WikiScreen initial={top.q} />;
         break;
     }
   } else {

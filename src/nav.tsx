@@ -22,8 +22,7 @@ export type Route =
   | { name: 'review'; date: ISODate }
   | { name: 'categories' }
   | { name: 'templates' }
-  | { name: 'program' }
-  | { name: 'wiki'; q?: string };
+  | { name: 'program' };
 
 export interface Nav {
   tab: Tab;

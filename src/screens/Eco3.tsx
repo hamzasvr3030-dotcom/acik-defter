@@ -1,9 +1,9 @@
-// Ders programından plan (dersler + takım çalışması + çalışma blokları) ve Wikipedia araması.
+// Ders programından plan (dersler + takım çalışması + çalışma blokları) ve ekosistem özeti.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, ScrollView, Text, TextInput, View } from 'react-native';
 import { DAYS_SHORT, ISODate, todayISO } from '../lib/dates';
-import { Note, addEntry, newId, saveNote } from '../lib/model';
+import { Note, Store, addEntry, newId, saveNote } from '../lib/model';
 import { applyProgram, buildStudy, hm, parseProgram, parseTeam } from '../lib/program';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -44,6 +44,16 @@ export const MY_PROGRAM = `🔴 PAZARTESİ
 2. Mukavemet-I
 3. Termodinamik-I
 4. Malzeme-I`;
+
+/** Hazır programı (dersler, takım, çalışma) bugünden başlayarak kurar. */
+export function seedMyProgram(s: Store): { store: Store; n: number } {
+  const p = parseProgram(MY_PROGRAM);
+  const tm = parseTeam('Pzt-Cum 18:00-19:45, Cmt 10:00-13:00');
+  const r = applyProgram(s, todayISO(), p, tm, buildStudy(p, tm),
+    { classes: '2027-01-09' as ISODate, team: '2027-03-21' as ISODate, study: '2027-01-24' as ISODate },
+    [['2027-01-11' as ISODate, '2027-01-24' as ISODate]]);
+  return { store: { ...r.store, settings: { ...r.store.settings, programSeeded: true } }, n: r.classes + r.team + r.study };
+}
 
 const okDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -116,109 +126,11 @@ export function ProgramScreen() {
             update((s) => {
               const out = applyProgram(s, todayISO(), p, tm, study,
                 { classes: classUntil as ISODate, team: teamUntil as ISODate, study: studyUntil as ISODate }, pauseRange);
-              r = out; return out.store;
+              r = out; return { ...out.store, settings: { ...out.store.settings, programSeeded: true } };
             });
             Alert.alert('Plan kuruldu', `${r.classes} ders, ${r.team} takım çalışması ve ${r.study} çalışma bloğu her hafta tekrar edecek. Her birinden 10 dk önce hatırlatma gelir. Ayarlar > Tekrarlar'dan düzenleyebilirsin.`);
             nav.pop();
           }} />
-      </ScrollView>
-    </Screen>
-  );
-}
-
-// ---------------- Wikipedia ----------------
-
-interface WikiHit { title: string; desc: string; url: string }
-interface WikiPage { title: string; extract: string; url: string }
-
-const UA = { 'Api-User-Agent': 'AcikDefter/2.2 (Android planner)' };
-
-async function wikiSearch(q: string, lang: string): Promise<WikiHit[]> {
-  const u = `https://${lang}.wikipedia.org/w/api.php?action=opensearch&format=json&limit=12&namespace=0&search=${encodeURIComponent(q)}`;
-  const r = await fetch(u, { headers: UA });
-  const j = (await r.json()) as [string, string[], string[], string[]];
-  return j[1].map((title, i) => ({ title, desc: j[2]?.[i] ?? '', url: j[3]?.[i] ?? '' }));
-}
-
-async function wikiPage(title: string, lang: string): Promise<WikiPage> {
-  const u = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&exsectionformat=plain&redirects=1&titles=${encodeURIComponent(title)}`;
-  const r = await fetch(u, { headers: UA });
-  const j = await r.json() as { query?: { pages?: Record<string, { title: string; extract?: string }> } };
-  const pg = Object.values(j.query?.pages ?? {})[0];
-  const text = (pg?.extract ?? '').replace(/\n{3,}/g, '\n\n').trim();
-  return { title: pg?.title ?? title, extract: text, url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent((pg?.title ?? title).replace(/ /g, '_'))}` };
-}
-
-/** İlk paragraf(lar): not için kısa özet. */
-const lead = (s: string, max = 1200) => {
-  const paras = s.split(/\n\s*\n/);
-  let out = '';
-  for (const p of paras) { if ((out + p).length > max && out) break; out += (out ? '\n\n' : '') + p; }
-  return out.slice(0, max * 2);
-};
-
-export function WikiScreen({ initial }: { initial?: string }) {
-  const t = useTheme();
-  const nav = useNav();
-  const { update } = useStore();
-  const [q, setQ] = useState(initial ?? '');
-  const [lang, setLang] = useState<'tr' | 'en'>('tr');
-  const [hits, setHits] = useState<WikiHit[]>([]);
-  const [page, setPage] = useState<WikiPage | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [full, setFull] = useState(false);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    try { await fn(); } catch { Alert.alert('Bağlantı yok', 'Wikipedia\'ya ulaşılamadı. İnternet bağlantını kontrol et.'); }
-    setBusy(false);
-  };
-  const find = () => q.trim() && run(async () => { setPage(null); setHits(await wikiSearch(q.trim(), lang)); });
-  const open = (title: string) => run(async () => { setFull(false); setPage(await wikiPage(title, lang)); });
-  const toNote = () => {
-    if (!page) return;
-    const note: Note = { id: newId(), title: page.title, body: `${lead(page.extract)}\n\nKaynak: ${page.url}`, kind: 'note', updatedAt: Date.now() };
-    update((s) => saveNote(s, note));
-    nav.push({ name: 'note', id: note.id });
-  };
-  const toToday = () => {
-    if (!page) return;
-    update((s) => addEntry(s, todayISO(), `📖 ${page.title}: ${lead(page.extract, 220).split('\n')[0]}`, Date.now()));
-    Alert.alert('Bugüne eklendi', page.title);
-  };
-  return (
-    <Screen>
-      <TopBar title="Wikipedia" onBack={nav.pop} />
-      <View style={{ paddingHorizontal: t.space[4], gap: t.space[2] }}>
-        <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-          <TextInput value={q} onChangeText={setQ} onSubmitEditing={find} returnKeyType="search" autoFocus={!initial}
-            placeholder="Ara (ör. Bernoulli denklemi)" placeholderTextColor={t.c.muted} style={[tx(t, 'base'), inputStyle(t), { flex: 1 }]} />
-          <Pressable onPress={() => setLang(lang === 'tr' ? 'en' : 'tr')} accessibilityLabel="Dil"
-            style={{ justifyContent: 'center', paddingHorizontal: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface }}>
-            <Text style={tx(t, 'base', t.c.accent)}>{lang.toUpperCase()}</Text>
-          </Pressable>
-        </View>
-        <Button label="Ara" icon="search" onPress={find} disabled={!q.trim() || busy} />
-      </View>
-      {busy ? <ActivityIndicator style={{ marginTop: t.space[4] }} color={t.c.accent} /> : null}
-      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[2], paddingBottom: t.space[7] }}>
-        {page ? (
-          <>
-            <Text style={[tx(t, 'xl'), { fontWeight: '700' }]}>{page.title}</Text>
-            <Text style={[tx(t, 'base'), { lineHeight: 24 }]}>{full ? page.extract : lead(page.extract)}</Text>
-            {page.extract.length > lead(page.extract).length && !full ? <Button label="Devamını oku" variant="secondary" icon="chevron-down" onPress={() => setFull(true)} /> : null}
-            <Button label="Not olarak kaydet" icon="document-text-outline" onPress={toNote} />
-            <Button label="Bugünün sayfasına ekle" variant="secondary" icon="today-outline" onPress={toToday} />
-            <Button label="Tarayıcıda aç" variant="secondary" icon="open-outline" onPress={() => void Linking.openURL(page.url)} />
-            <Button label="Sonuçlara dön" variant="secondary" icon="chevron-back" onPress={() => setPage(null)} />
-            <Text style={tx(t, 'xs', t.c.muted)}>Metin Wikipedia'dan, CC BY-SA 4.0 lisansıyla.</Text>
-          </>
-        ) : hits.map((h) => (
-          <Pressable key={h.title} onPress={() => open(h.title)} style={{ padding: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface }}>
-            <Text style={tx(t, 'base')}>{h.title}</Text>
-            {h.desc ? <Text style={tx(t, 'sm', t.c.muted)} numberOfLines={2}>{h.desc}</Text> : null}
-          </Pressable>
-        ))}
-        {!page && !hits.length && !busy ? <Text style={tx(t, 'sm', t.c.muted)}>Bir kavram ara; özetini nota ya da günün sayfasına ekleyebilirsin.</Text> : null}
       </ScrollView>
     </Screen>
   );

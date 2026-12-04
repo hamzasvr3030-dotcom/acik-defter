@@ -137,7 +137,6 @@ export function SettingsScreen() {
         <SettingRow icon="ribbon-outline" label="Haftalık değerlendirme" hint="Pazar ritüeli, alışkanlık ızgarası, toplu taşıma" onPress={() => nav.push({ name: 'review', date: nav.anchor })} />
 
         <SettingRow icon="school-outline" label="Ders programı → çalışma planı" hint="Dersler, takım çalışması ve alttan derslere öncelikli çalışma blokları" onPress={() => nav.push({ name: 'program' })} />
-        <SettingRow icon="globe-outline" label="Wikipedia" hint="Kavram ara, özetini nota ya da güne ekle" onPress={() => nav.push({ name: 'wiki' })} />
         <SettingRow icon="flash-outline" label="Rota ile otomatik eşitle" hint="Rota'ya eklenen saatli görev hemen o güne ve saate yazılır, bildirim kurulur" toggle={s.rotaAuto !== false} onToggle={(v) => set({ rotaAuto: v })} />
         <SettingRow icon="sync-outline" label="Rota ile görev eşitle"
           hint={rotaReady() ? 'Rota görevleri deftere, defterdeki görevler Rota\'ya; tamamlananlar iki yönde' : 'Rota yüklü değil'}

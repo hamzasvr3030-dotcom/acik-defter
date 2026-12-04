@@ -179,7 +179,7 @@ export function PrivacyScreen() {
     <Screen>
       <TopBar title="Gizlilik" onBack={nav.pop} />
       <ScrollView contentContainerStyle={{ padding: t.space[4] }}>
-        <P>{`${APP_NAME} hiçbir kişisel veri toplamaz, hiçbir sunucuya veri göndermez. Uygulamanın internet izni yoktur.`}</P>
+        <P>{`${APP_NAME} hiçbir kişisel veri toplamaz, hiçbir sunucuya verini göndermez.`}</P>
         <H>Verileriniz nerede?</H>
         <P>Yazdığınız her şey yalnızca bu telefonda, uygulamanın kendi depolama alanında durur. Uygulamayı silerseniz veriler de silinir; önce Ayarlar &gt; Yedekleme bölümünden yedek alın.</P>
         <H>Kullanılan izinler</H>
