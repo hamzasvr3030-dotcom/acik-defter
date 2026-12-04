@@ -16,6 +16,7 @@ import { minusMinutes, parseNL } from '../lib/nl';
 import { parts as dparts } from '../lib/dates';
 import { timeOf as itemTime } from '../lib/model';
 import { DayGrid, ParsedPreview } from './Defter2';
+import { EcoCard } from './Eco3';
 import { useStore } from '../store';
 import { tx, useTheme } from '../theme';
 import {
@@ -314,6 +315,7 @@ export function DayView({
       </View>
 
       {smart ? <ParsedPreview p={smart} catName={smart.category} /> : null}
+      {showSort && !smart ? <EcoCard date={date} /> : null}
       {showSort || tasks.length > 0 ? (
         <View
           style={{

@@ -7,6 +7,7 @@
     <queries>
         <provider android:authorities="com.rota.app.eco" />
         <provider android:authorities="com.nusha.okuyucu.eco" />
+        <provider android:authorities="com.iz.gunluk.eco" />
     </queries>
 
 </manifest>

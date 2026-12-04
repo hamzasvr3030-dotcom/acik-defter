@@ -17,6 +17,8 @@ import {
   BackupScreen, DesignScreen, LockScreen, PinSetScreen, SettingsScreen,
 } from './src/screens/SettingsScreens';
 import { WeekScreen } from './src/screens/WeekScreen';
+import { ProgramScreen, WikiScreen } from './src/screens/Eco3';
+import { useRotaAuto } from './src/rotaAuto';
 import { CategoriesScreen, ImportantScreen, ReviewScreen, TemplatesScreen, YearScreen } from './src/screens/Defter2';
 import { StoreProvider, useStore } from './src/store';
 import { ThemeContext, makeTheme, tx, useTheme } from './src/theme';
@@ -63,7 +65,8 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
 }
 
 function Root() {
-  const { store, loadError } = useStore();
+  const { store, loadError, update } = useStore();
+  const rotaMsg = useRotaAuto(store, update);
   const systemDark = useColorScheme() === 'dark';
   const theme = useMemo(() => makeTheme(store.settings, systemDark), [store.settings, systemDark]);
 
@@ -188,6 +191,12 @@ function Root() {
       case 'templates':
         screen = <TemplatesScreen />;
         break;
+      case 'program':
+        screen = <ProgramScreen />;
+        break;
+      case 'wiki':
+        screen = <WikiScreen initial={top.q} />;
+        break;
     }
   } else {
     screen = (
@@ -209,6 +218,11 @@ function Root() {
         <View style={{ flex: 1, backgroundColor: theme.c.bg }}>
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
           {screen}
+          {rotaMsg ? (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 96, padding: 14, borderRadius: 14, backgroundColor: theme.c.text }}>
+              <Text style={tx(theme, 'sm', theme.c.bg)}>{rotaMsg}</Text>
+            </View>
+          ) : null}
         </View>
       </NavContext.Provider>
     </ThemeContext.Provider>

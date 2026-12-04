@@ -134,7 +134,7 @@ export function NotesScreen() {
     <Screen bottomInset={false}>
       <TopBar
         title="Notlar"
-        right={<IconButton name="add" label="Yeni not" onPress={create} color={t.c.accent} />}
+        right={<View style={{ flexDirection: 'row' }}><IconButton name="globe-outline" label="Wikipedia" onPress={() => nav.push({ name: 'wiki' })} color={t.c.accent} /><IconButton name="add" label="Yeni not" onPress={create} color={t.c.accent} /></View>}
       />
       <FlatList
         data={notes}

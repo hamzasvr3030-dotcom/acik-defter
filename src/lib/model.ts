@@ -80,6 +80,8 @@ export interface Settings {
   /** Kayıt metinlerinde defter yazı tipi (Gelasio). */
   handFont: boolean;
   userName: string;
+  /** Rota ile açılışta ve her dakika kendiliğinden eşitle. */
+  rotaAuto: boolean;
   /** 2.0 görünümüne bir kez geçildi mi. */
   v2: boolean;
 }
@@ -123,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dayGrid: false,
   handFont: true,
   userName: '',
+  rotaAuto: true,
   v2: true,
 };
 
@@ -571,6 +574,7 @@ export function importBackup(
     dayGrid: typeof inS.dayGrid === 'boolean' ? inS.dayGrid : cur.dayGrid,
     handFont: typeof inS.handFont === 'boolean' ? inS.handFont : cur.handFont,
     userName: typeof inS.userName === 'string' ? inS.userName.slice(0, 24) : cur.userName,
+    rotaAuto: typeof inS.rotaAuto === 'boolean' ? inS.rotaAuto : cur.rotaAuto,
     v2: true,
   };
   return {

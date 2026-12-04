@@ -39,7 +39,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "tsx --test tests/logic.test.ts tests/extra.test.ts tests/defter2.test.ts",
+    "test": "tsx --test tests/logic.test.ts tests/extra.test.ts tests/defter2.test.ts tests/program.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "private": true

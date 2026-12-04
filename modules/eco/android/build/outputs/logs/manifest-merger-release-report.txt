@@ -1,13 +1,13 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:1:1-6:12
-INJECTED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:1:1-6:12
+ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:1:1-7:12
+INJECTED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:1:1-7:12
 	package
 		INJECTED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml
 	xmlns:android
 		ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:1:11-69
 queries
-ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:2:3-5:13
+ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:2:3-6:13
 provider#com.rota.app.eco
 ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:3:5-56
 	android:authorities
@@ -16,6 +16,10 @@ provider#com.nusha.okuyucu.eco
 ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:5-61
 	android:authorities
 		ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:15-58
+provider#com.iz.gunluk.eco
+ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:5:5-57
+	android:authorities
+		ADDED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:5:15-54
 uses-sdk
 INJECTED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml

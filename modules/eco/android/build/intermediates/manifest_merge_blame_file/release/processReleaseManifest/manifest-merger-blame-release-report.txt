@@ -7,13 +7,16 @@
 5-->INJECTED
 6
 7    <queries>
-7-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:2:3-5:13
+7-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:2:3-6:13
 8        <provider android:authorities="com.rota.app.eco" />
 8-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:3:5-56
 8-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:3:15-53
 9        <provider android:authorities="com.nusha.okuyucu.eco" />
 9-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:5-61
 9-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:4:15-58
-10    </queries>
-11
-12</manifest>
+10        <provider android:authorities="com.iz.gunluk.eco" />
+10-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:5:5-57
+10-->C:\Users\hamza\Desktop\claude\haftalik-planlayici\modules\eco\android\src\main\AndroidManifest.xml:5:15-54
+11    </queries>
+12
+13</manifest>
