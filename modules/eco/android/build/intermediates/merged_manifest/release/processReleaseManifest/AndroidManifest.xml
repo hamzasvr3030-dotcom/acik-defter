@@ -8,6 +8,7 @@
         <provider android:authorities="com.rota.app.eco" />
         <provider android:authorities="com.nusha.okuyucu.eco" />
         <provider android:authorities="com.iz.gunluk.eco" />
+        <provider android:authorities="com.seyir.ekran.eco" />
     </queries>
 
 </manifest>

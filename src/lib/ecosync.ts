@@ -1,7 +1,7 @@
 // Ekosistem: Rota ile görev eşitleme ve Nüsha'dan sınav tarihleri.
 // Rota/Nüsha yüklü değilse ya da Açık Defter'e güvenmiyorsa sessizce hata döner.
 
-import { ecoCall, hasApp, IZ, NUSHA, ROTA } from '../../modules/eco/src';
+import { ecoCall, hasApp, IZ, NUSHA, ROTA, SEYIR } from '../../modules/eco/src';
 import { ISODate } from './dates';
 import { Entry, Store, addEntry, newId } from './model';
 
@@ -133,4 +133,29 @@ export async function ecoToday(today: ISODate): Promise<EcoLine[]> {
   await Promise.all([tasks, nusha, iz]);
   const order = { Rota: 0, Nüsha: 1, İz: 2 } as const;
   return out.sort((a, b) => order[a.app] - order[b.app]);
+}
+
+// ---------------- Çalışma blokları: Seyir ve odak oturumları ----------------
+
+export const seyirReady = () => hasApp(SEYIR);
+
+/** Yaklaşan çalışma bloklarını Seyir'e gönderir (blok başlayınca odak modu kendiliğinden açılır). */
+export async function pushPlanToSeyir(list: { start: number; end: number; title: string }[]): Promise<{ count: number; on: boolean; apps: boolean } | null> {
+  if (!seyirReady()) return null;
+  const r = await ecoCall(SEYIR, 'plan', undefined, JSON.stringify(list));
+  if (r.error) return null;
+  return { count: Number(r.count ?? 0), on: r.on === 'true', apps: r.apps === 'true' };
+}
+
+/** Rota ve Seyir'deki odak oturumları (başlangıç ms, dakika). */
+export async function focusSessions(fromMs: number, toMs: number): Promise<{ start: number; minutes: number }[]> {
+  const out: { start: number; minutes: number }[] = [];
+  const get = async (auth: string, key: 'minutes' | 'actual') => {
+    if (!hasApp(auth)) return;
+    const r = await ecoCall(auth, 'focusLog', `${fromMs},${toMs}`);
+    if (r.error) return;
+    for (const x of JSON.parse(r.json ?? '[]') as Record<string, number>[]) out.push({ start: Number(x.start), minutes: Number(x[key] ?? 0) });
+  };
+  await Promise.all([get(ROTA, 'minutes'), get(SEYIR, 'actual')]);
+  return out.filter((x) => x.minutes > 0);
 }

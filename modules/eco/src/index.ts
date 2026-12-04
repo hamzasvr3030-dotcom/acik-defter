@@ -11,6 +11,7 @@ const N = Platform.OS === 'android' ? requireOptionalNativeModule<EcoNative>('Ec
 export const ROTA = 'com.rota.app.eco';
 export const NUSHA = 'com.nusha.okuyucu.eco';
 export const IZ = 'com.iz.gunluk.eco';
+export const SEYIR = 'com.seyir.ekran.eco';
 
 export function hasApp(auth: string): boolean {
   try { return !!N && N.has(auth); } catch { return false; }

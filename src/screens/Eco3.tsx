@@ -10,6 +10,7 @@ import { useStore } from '../store';
 import { tx, useTheme } from '../theme';
 import { Button, Icon, IconName, Screen, TopBar } from '../ui';
 import { EcoLine, ecoToday } from '../lib/ecosync';
+import { CourseStat, weekStats } from '../lib/study';
 import { inputStyle } from './Defter2';
 
 export const MY_PROGRAM = `🔴 PAZARTESİ
@@ -57,6 +58,33 @@ export function seedMyProgram(s: Store): { store: Store; n: number } {
 
 const okDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
+const durTxt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ' ' + (m % 60) + ' dk' : ''}` : `${m} dk`);
+
+/** Bu haftanın ders ders çalışma tablosu. */
+export function WeekStudy({ date, compact }: { date: ISODate; compact?: boolean }) {
+  const t = useTheme();
+  const { store } = useStore();
+  const w = useMemo(() => weekStats(store, date, store.settings.firstDayOfWeek), [store, date]);
+  if (!w.total) return null;
+  const bar = (c: CourseStat) => (
+    <View key={c.course} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 2 }}>
+      <Text style={[tx(t, 'sm'), { width: 150 }]} numberOfLines={1}>{c.course}</Text>
+      <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: t.c.raised, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.round((c.done / c.total) * 100)}%`, height: 8, backgroundColor: t.c.accent }} />
+      </View>
+      <Text style={[tx(t, 'xs', t.c.muted), { width: 40, textAlign: 'right' }]}>{c.done}/{c.total}</Text>
+    </View>
+  );
+  if (compact) return <Text style={tx(t, 'sm')}><Text style={{ fontWeight: '600' }}>Çalışma</Text>  bu hafta {w.done}/{w.total} blok · {durTxt(w.minutes)}</Text>;
+  return (
+    <View style={{ padding: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface, gap: 4 }}>
+      <Text style={[tx(t, 'base'), { fontWeight: '600' }]}>Bu hafta: {w.done}/{w.total} blok · {durTxt(w.minutes)}</Text>
+      <Text style={tx(t, 'xs', t.c.muted)}>Rota ya da Seyir'de bloğun yarısından fazlası odaklanınca kendiliğinden işaretlenir; elle de işaretleyebilirsin.</Text>
+      {w.list.map(bar)}
+    </View>
+  );
+}
+
 export function ProgramScreen() {
   const t = useTheme();
   const nav = useNav();
@@ -93,6 +121,7 @@ export function ProgramScreen() {
     <Screen>
       <TopBar title="Ders programı → plan" onBack={nav.pop} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.space[4], gap: t.space[2], paddingBottom: t.space[7] }} keyboardShouldPersistTaps="handled">
+        <WeekStudy date={todayISO()} />
         <Text style={tx(t, 'sm', t.c.muted)}>Programı buraya yapıştır (gün başlıkları ve "13:00–13:50 → Ders" satırları). "Alttan dersler" listesindekilere haftada 3 çalışma bloğu, diğerlerine 1–2 blok boş saatlere yerleşir.</Text>
         <TextInput value={text} onChangeText={setText} multiline style={[tx(t, 'sm'), inputStyle(t), { minHeight: 160, textAlignVertical: 'top' }]} />
         <Text style={tx(t, 'xs', t.c.muted)}>TAKIM ÇALIŞMASI</Text>
@@ -149,7 +178,9 @@ export function EcoCard({ date }: { date: ISODate }) {
     const iv = setInterval(load, 60_000);
     return () => { alive = false; sub.remove(); clearInterval(iv); };
   }, [date]);
-  if (!lines.length) return null;
+  const { store } = useStore();
+  const hasStudy = store.recurrences.some((r) => r.text.includes('📚'));
+  if (!lines.length && !hasStudy) return null;
   return (
     <View style={{ marginHorizontal: t.space[4], marginBottom: t.space[2], padding: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface, gap: 4 }}>
       {lines.map((l) => (
@@ -158,6 +189,12 @@ export function EcoCard({ date }: { date: ISODate }) {
           <Text style={[tx(t, 'sm'), { flex: 1 }]} numberOfLines={2}><Text style={{ fontWeight: '600' }}>{l.app}</Text>  {l.text}</Text>
         </View>
       ))}
+      {hasStudy ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <Icon name="school-outline" size={16} />
+          <View style={{ flex: 1 }}><WeekStudy date={date} compact /></View>
+        </View>
+      ) : null}
     </View>
   );
 }
