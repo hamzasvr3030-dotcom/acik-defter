@@ -18,6 +18,7 @@ import {
 } from './src/screens/SettingsScreens';
 import { WeekScreen } from './src/screens/WeekScreen';
 import { ProgramScreen, seedMyProgram } from './src/screens/Eco3';
+import { SchoolScreen } from './src/screens/School';
 import { useRotaAuto } from './src/rotaAuto';
 import { CategoriesScreen, ImportantScreen, ReviewScreen, TemplatesScreen, YearScreen } from './src/screens/Defter2';
 import { StoreProvider, useStore } from './src/store';
@@ -204,6 +205,9 @@ function Root() {
         break;
       case 'program':
         screen = <ProgramScreen />;
+        break;
+      case 'school':
+        screen = <SchoolScreen />;
         break;
     }
   } else {

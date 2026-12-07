@@ -8,11 +8,16 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { addDays, formatShort, todayISO } from './lib/dates';
 import {
-  Fresh, applyRotaTasks, fetchRota, focusSessions, nushaExams, nushaReady, pushPlanToSeyir, pushToRota, rotaReady, seyirReady,
+  Fresh, applyRotaTasks, fetchRota, focusSessions, nushaExams, nushaReady, pushPlanToSeyir, pushStudyToIz, pushToRota, rotaReady, seyirReady,
 } from './lib/ecosync';
 import { Store, updateEntry } from './lib/model';
-import { applyFinals, blocks, markDone } from './lib/study';
+import { applyFinals, blocks, markDone, studySummary } from './lib/study';
 import { scheduleReminder } from './notify';
+
+function epochDayOf(d: string): number {
+  const [y, m, dd] = d.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, dd) / 86_400_000);
+}
 
 export function useRotaAuto(store: Store, update: (fn: (s: Store) => Store) => void): string | null {
   const ref = useRef(store);
@@ -21,6 +26,7 @@ export function useRotaAuto(store: Store, update: (fn: (s: Store) => Store) => v
   const lastPush = useRef('');
   const lastPlan = useRef('');
   const finalsDay = useRef('');
+  const lastIz = useRef('');
   const [msg, setMsg] = useState<string | null>(null);
   const on = store.settings.rotaAuto !== false;
 
@@ -69,7 +75,7 @@ export function useRotaAuto(store: Store, update: (fn: (s: Store) => Store) => v
         }
 
         // 3) Odak oturumları → bloklar "yapıldı"
-        if (rotaReady() || seyirReady()) {
+        if (rotaReady() || seyirReady() || nushaReady()) {
           const from = addDays(today, -14);
           const past = blocks(ref.current, from, today).filter((b) => !b.done && b.start < Date.now());
           if (past.length) {
@@ -82,7 +88,14 @@ export function useRotaAuto(store: Store, update: (fn: (s: Store) => Store) => v
           }
         }
 
-        // 4) Seyir'e yaklaşan bloklar (değiştiyse)
+        // 4) Akşam 20:00'den sonra İz'e günün çalışma özeti (değiştikçe)
+        if (new Date().getHours() >= 20) {
+          const text = studySummary(ref.current, today);
+          const sig = today + text;
+          if (text && sig !== lastIz.current && await pushStudyToIz(epochDayOf(today), text)) lastIz.current = sig;
+        }
+
+        // 5) Seyir'e yaklaşan bloklar (değiştiyse)
         if (seyirReady()) {
           const up = blocks(ref.current, today, addDays(today, 14)).filter((b) => b.end > Date.now() && !b.done)
             .map((b) => ({ start: b.start, end: b.end, title: b.title.replace(/^Çalışma: /, '') }));

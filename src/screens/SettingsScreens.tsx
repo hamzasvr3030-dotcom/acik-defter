@@ -136,6 +136,7 @@ export function SettingsScreen() {
         <SettingRow icon="school-outline" label="Şablonlar" hint="Ders programı, sınav haftası, tatil haftası" onPress={() => nav.push({ name: 'templates' })} />
         <SettingRow icon="ribbon-outline" label="Haftalık değerlendirme" hint="Pazar ritüeli, alışkanlık ızgarası, toplu taşıma" onPress={() => nav.push({ name: 'review', date: nav.anchor })} />
 
+        <SettingRow icon="ribbon-outline" label="Okul: teslimler ve not ortalaması" hint="Ödev/proje/sınav geri sayımı, finalden kaç lazım, takvime aktar" onPress={() => nav.push({ name: 'school' })} />
         <SettingRow icon="school-outline" label="Ders programı → çalışma planı" hint="Dersler, takım çalışması ve alttan derslere öncelikli çalışma blokları" onPress={() => nav.push({ name: 'program' })} />
         <SettingRow icon="flash-outline" label="Rota ile otomatik eşitle" hint="Rota'ya eklenen saatli görev hemen o güne ve saate yazılır, bildirim kurulur" toggle={s.rotaAuto !== false} onToggle={(v) => set({ rotaAuto: v })} />
         <SettingRow icon="sync-outline" label="Rota ile görev eşitle"

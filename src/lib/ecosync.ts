@@ -148,14 +148,30 @@ export async function pushPlanToSeyir(list: { start: number; end: number; title:
 }
 
 /** Rota ve Seyir'deki odak oturumları (başlangıç ms, dakika). */
-export async function focusSessions(fromMs: number, toMs: number): Promise<{ start: number; minutes: number }[]> {
-  const out: { start: number; minutes: number }[] = [];
+/** İz'e günün çalışma özeti (İz 2.2+). */
+export async function pushStudyToIz(epochDay: number, text: string): Promise<boolean> {
+  if (!hasApp(IZ)) return false;
+  const r = await ecoCall(IZ, 'study', String(epochDay), text).catch(() => ({ error: 'x' } as Record<string, string | null>));
+  return !r.error;
+}
+
+export async function focusSessions(fromMs: number, toMs: number): Promise<{ start: number; minutes: number; course?: string }[]> {
+  const out: { start: number; minutes: number; course?: string }[] = [];
   const get = async (auth: string, key: 'minutes' | 'actual') => {
     if (!hasApp(auth)) return;
     const r = await ecoCall(auth, 'focusLog', `${fromMs},${toMs}`);
     if (r.error) return;
     for (const x of JSON.parse(r.json ?? '[]') as Record<string, number>[]) out.push({ start: Number(x.start), minutes: Number(x[key] ?? 0) });
   };
-  await Promise.all([get(ROTA, 'minutes'), get(SEYIR, 'actual')]);
+  // Nüsha: okuma oturumları (ders klasörüyle); yalnızca aynı dersin bloğunu işaretler
+  const nusha = async () => {
+    if (!hasApp(NUSHA)) return;
+    const r = await ecoCall(NUSHA, 'focusLog', `${fromMs},${toMs}`);
+    if (r.error) return;
+    for (const x of JSON.parse(r.json ?? '[]') as Record<string, unknown>[]) {
+      out.push({ start: Number(x.start), minutes: Number(x.minutes ?? 0), course: String(x.course ?? x.title ?? '') || undefined });
+    }
+  };
+  await Promise.all([get(ROTA, 'minutes'), get(SEYIR, 'actual'), nusha().catch(() => {})]);
   return out.filter((x) => x.minutes > 0);
 }

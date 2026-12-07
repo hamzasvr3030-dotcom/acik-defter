@@ -1,7 +1,7 @@
 // Ders programından plan (dersler + takım çalışması + çalışma blokları) ve ekosistem özeti.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { DAYS_SHORT, ISODate, todayISO } from '../lib/dates';
 import { Note, Store, addEntry, newId, saveNote } from '../lib/model';
 import { applyProgram, buildStudy, hm, parseProgram, parseTeam } from '../lib/program';
@@ -11,6 +11,8 @@ import { tx, useTheme } from '../theme';
 import { Button, Icon, IconName, Screen, TopBar } from '../ui';
 import { EcoLine, ecoToday } from '../lib/ecosync';
 import { CourseStat, weekStats } from '../lib/study';
+import { leftLabel, upcoming } from '../lib/school';
+import { useNav as useNav2 } from '../nav';
 import { inputStyle } from './Defter2';
 
 export const MY_PROGRAM = `🔴 PAZARTESİ
@@ -179,8 +181,10 @@ export function EcoCard({ date }: { date: ISODate }) {
     return () => { alive = false; sub.remove(); clearInterval(iv); };
   }, [date]);
   const { store } = useStore();
+  const nav2 = useNav2();
   const hasStudy = store.recurrences.some((r) => r.text.includes('📚'));
-  if (!lines.length && !hasStudy) return null;
+  const dls = upcoming(store, date, 7).slice(0, 3);
+  if (!lines.length && !hasStudy && !dls.length) return null;
   return (
     <View style={{ marginHorizontal: t.space[4], marginBottom: t.space[2], padding: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.surface, gap: 4 }}>
       {lines.map((l) => (
@@ -188,6 +192,12 @@ export function EcoCard({ date }: { date: ISODate }) {
           <Icon name={l.icon as IconName} size={16} />
           <Text style={[tx(t, 'sm'), { flex: 1 }]} numberOfLines={2}><Text style={{ fontWeight: '600' }}>{l.app}</Text>  {l.text}</Text>
         </View>
+      ))}
+      {dls.map((d) => (
+        <Pressable key={d.id} onPress={() => nav2.push({ name: 'school' })} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <Icon name={d.kind === 'sınav' ? 'document-text-outline' : 'flag-outline'} size={16} />
+          <Text style={[tx(t, 'sm'), { flex: 1 }]} numberOfLines={1}><Text style={{ fontWeight: '600' }}>{leftLabel(d.due, date)}</Text>  {d.course ? d.course + ' – ' : ''}{d.title} ({d.kind})</Text>
+        </Pressable>
       ))}
       {hasStudy ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>

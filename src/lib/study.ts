@@ -3,6 +3,7 @@
 
 import { ISODate, addDays, parts, weekDates } from './dates';
 import { Store, newId, occursOn } from './model';
+import { sameCourse } from './school';
 
 const STUDY = /^(\d{2}):(\d{2})\s+📚\s+(.+?)\s+\(–(\d{2}):(\d{2})\)\s*$/;
 
@@ -47,12 +48,13 @@ export function blocks(s: Store, from: ISODate, to: ISODate): Block[] {
   return out.sort((a, b) => a.start - b.start);
 }
 
-export interface Session { start: number; minutes: number }
+export interface Session { start: number; minutes: number; course?: string }
 
 /** Bloğun en az yarısını kaplayan bir odak oturumu varsa blok yapılmış sayılır. */
 export function markDone(s: Store, list: Block[], sessions: Session[]): { store: Store; n: number } {
   let n = 0;
   const hit = (b: Block) => sessions.some((x) => {
+    if (x.course && !sameCourse(b.course, x.course)) return false;
     const a = Math.max(b.start, x.start), e = Math.min(b.end, x.start + x.minutes * 60_000);
     return e - a >= (b.end - b.start) / 2;
   });
@@ -125,4 +127,21 @@ export function weekStats(s: Store, anyDay: ISODate, firstDay: number): { list: 
   }
   const list = [...m.values()].sort((a, b) => b.total - a.total || a.course.localeCompare(b.course, 'tr'));
   return { list, done: bl.filter((b) => b.done).length, total: bl.length, minutes: list.reduce((a, c) => a + c.minutes, 0) };
+}
+
+/** Günün çalışma özeti (İz'e gider): yapılan bloklar ders ders + yaklaşan teslimler. Boşsa ''. */
+export function studySummary(s: Store, day: ISODate): string {
+  const done = blocks(s, day, day).filter((b) => b.done);
+  const by = new Map<string, number>();
+  for (const b of done) by.set(b.course, (by.get(b.course) ?? 0) + Math.round((b.end - b.start) / 60_000));
+  const lines: string[] = [];
+  if (by.size) {
+    const tot = [...by.values()].reduce((a, b) => a + b, 0);
+    lines.push(`${[...by.entries()].map(([c, m]) => `${c} ${m} dk`).join(' · ')} (toplam ${Math.floor(tot / 60)} sa ${tot % 60} dk)`);
+  }
+  const plan = blocks(s, day, day).length;
+  if (plan > done.length) lines.push(`Planlanan ${plan} bloktan ${done.length} tanesi yapıldı.`);
+  const soon = s.deadlines.filter((d) => !d.done && d.due > day && d.due <= addDays(day, 3)).sort((a, b) => a.due.localeCompare(b.due));
+  if (soon.length) lines.push('Yaklaşan: ' + soon.map((d) => `${d.course ? d.course + ' ' : ''}${d.title} (${d.due.slice(8)}.${d.due.slice(5, 7)})`).join(', '));
+  return by.size || soon.length ? lines.join('\n') : '';
 }

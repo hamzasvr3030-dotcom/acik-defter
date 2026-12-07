@@ -39,6 +39,14 @@ export interface Recurrence {
 }
 
 export interface Category { id: string; name: string; color: string }
+/** Ödev, proje, rapor ya da sınav teslimi. */
+export interface Deadline {
+  id: string; course: string; title: string; kind: 'ödev' | 'proje' | 'rapor' | 'sınav' | 'quiz';
+  due: ISODate; time: string | null; done: boolean; notifId: string | null;
+}
+/** Not ortalaması için ders: değerlendirme kalemleri (ağırlık %, puan). */
+export interface GradeItem { name: string; weight: number; score: number | null }
+export interface CourseGrade { id: string; name: string; credit: number; items: GradeItem[]; retake: boolean }
 export interface Important { id: string; title: string; date: ISODate; yearly: boolean; emoji: string; note: string }
 export interface Priority { text: string; done: boolean }
 export interface Review { good: string; change: string }
@@ -107,6 +115,8 @@ export interface Store {
   ink: Record<ISODate, InkStroke[]>;
   /** "YYYY-MM" → ay kapağı. */
   covers: Record<string, MonthCover>;
+  deadlines: Deadline[];
+  grades: CourseGrade[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -145,6 +155,8 @@ export function emptyExtras() {
     habits: [] as Habit[], habitLog: {} as Record<string, ISODate[]>,
     stickers: {} as Record<ISODate, Sticker[]>, ink: {} as Record<ISODate, InkStroke[]>,
     covers: {} as Record<string, MonthCover>,
+    deadlines: [] as Deadline[],
+    grades: [] as CourseGrade[],
   };
 }
 
@@ -610,6 +622,9 @@ export function importExtras(s: Record<string, unknown>) {
     ink: rec<InkStroke[]>(s.ink, (k, x) => isValidISO(k) && Array.isArray(x)),
     // Kapak fotoğrafı cihazdaki dosyadır; yedekte yalnızca söz taşınır.
     covers: rec<MonthCover>(s.covers, (k, x) => /^\d{4}-\d{2}$/.test(k) && isObj(x)),
+    deadlines: arr<Deadline>(s.deadlines, (x) => isStr(x.id) && isStr(x.title) && isValidISO(x.due))
+      .map((x) => ({ ...x, course: isStr(x.course) ? x.course : '', time: isStr(x.time) ? x.time : null, done: x.done === true, notifId: null })),
+    grades: arr<CourseGrade>(s.grades, (x) => isStr(x.id) && isStr(x.name) && Array.isArray(x.items)),
   };
 }
 
