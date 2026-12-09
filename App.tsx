@@ -19,6 +19,8 @@ import {
 import { WeekScreen } from './src/screens/WeekScreen';
 import { ProgramScreen, seedMyProgram } from './src/screens/Eco3';
 import { SchoolScreen } from './src/screens/School';
+import { KopruScreen } from './src/screens/Kopru';
+import { useKopru } from './src/kopruSync';
 import { useRotaAuto } from './src/rotaAuto';
 import { CategoriesScreen, ImportantScreen, ReviewScreen, TemplatesScreen, YearScreen } from './src/screens/Defter2';
 import { StoreProvider, useStore } from './src/store';
@@ -68,6 +70,7 @@ function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
 function Root() {
   const { store, loadError, update } = useStore();
   const rotaMsg = useRotaAuto(store, update);
+  useKopru(store, update);
 
   // Ders programı + takım çalışması + çalışma planı: ilk açılışta bir kez kendiliğinden kurulur.
   const seeded = useRef(false);
@@ -208,6 +211,9 @@ function Root() {
         break;
       case 'school':
         screen = <SchoolScreen />;
+        break;
+      case 'kopru':
+        screen = <KopruScreen />;
         break;
     }
   } else {

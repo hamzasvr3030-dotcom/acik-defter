@@ -23,7 +23,8 @@ export type Route =
   | { name: 'categories' }
   | { name: 'templates' }
   | { name: 'program' }
-  | { name: 'school' };
+  | { name: 'school' }
+  | { name: 'kopru' };
 
 export interface Nav {
   tab: Tab;
