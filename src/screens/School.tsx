@@ -74,6 +74,7 @@ function Deadlines({ courses }: { courses: string[] }) {
     const [kind, setKind] = useState<Deadline['kind']>('ödev');
     const [due, setDue] = useState<string>(addDays(today, 7));
     const [time, setTime] = useState('');
+    const [rem, setRem] = useState<0 | 1 | 2>(0);   // 0: bir gün önce 19:00 · 1: iki gün önce 19:00 · 2: aynı gün 08:00
     const [showDone, setShowDone] = useState(false);
     const list = upcoming(store, today);
     const late = store.deadlines.filter((d) => !d.done && d.due < today);
@@ -81,9 +82,10 @@ function Deadlines({ courses }: { courses: string[] }) {
     const okTime = !time || /^\d{1,2}:\d{2}$/.test(time);
 
     const add = async () => {
-      const d: Deadline = { id: newId(), course: course.trim(), title: title.trim(), kind, due: due as ISODate, time: time ? time.padStart(5, '0') : null, done: false, notifId: null };
-      // bir gün önce akşam 19:00 hatırlatma
-      const r = await scheduleReminder(addDays(d.due, -1), '19:00', `Yarın ${d.kind}: ${d.course ? d.course + ' – ' : ''}${d.title}`).catch(() => null);
+      const remind = rem === 0 ? null : rem === 1 ? `${addDays(due as ISODate, -2)} 19:00` : `${due} 08:00`;
+      const d: Deadline = { id: newId(), course: course.trim(), title: title.trim(), kind, due: due as ISODate, time: time ? time.padStart(5, '0') : null, done: false, notifId: null, remind };
+      const [rd, rt] = remind ? remind.split(' ') : [addDays(d.due, -1), '19:00'];
+      const r = await scheduleReminder(rd as ISODate, rt, `${rem === 2 ? 'Bugün' : rem === 1 ? '2 gün sonra' : 'Yarın'} ${d.kind}: ${d.course ? d.course + ' – ' : ''}${d.title}`).catch(() => null);
       update((s) => ({ ...s, deadlines: [...s.deadlines, { ...d, notifId: r && r.ok ? r.id : null }] }));
       setTitle(''); setTime('');
     };
@@ -95,7 +97,7 @@ function Deadlines({ courses }: { courses: string[] }) {
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <Text style={[tx(t, 'base'), { fontWeight: '600', textDecorationLine: d.done ? 'line-through' : 'none' }]}>{d.title}</Text>
-              <Text style={tx(t, 'xs', t.c.muted)}>{[d.course, d.kind, `${formatShort(d.due)}${d.time ? ' ' + d.time : ''}`].filter(Boolean).join(' · ')}</Text>
+              <Text style={tx(t, 'xs', t.c.muted)}>{[d.course, d.kind, `${formatShort(d.due)}${d.time ? ' ' + d.time : ''}`, d.remind ? `🔔 ${d.remind.slice(8, 10)}.${d.remind.slice(5, 7)} ${d.remind.slice(11)}` : ''].filter(Boolean).join(' · ')}</Text>
             </View>
             {!d.done ? <Text style={[tx(t, 'sm', col), { fontWeight: '700' }]}>{leftLabel(d.due, today)}</Text> : null}
           </View>
@@ -137,8 +139,12 @@ function Deadlines({ courses }: { courses: string[] }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {[1, 3, 7, 14].map((n) => <Chip key={n} label={n === 1 ? 'yarın' : `${n} gün`} on={due === addDays(today, n)} onPress={() => setDue(addDays(today, n))} />)}
           </View>
+          <Text style={tx(t, 'xs', t.c.muted)}>HATIRLATMA</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {(['1 gün önce 19:00', '2 gün önce 19:00', 'aynı gün 08:00'] as const).map((l, i) => <Chip key={l} label={l} on={rem === i} onPress={() => setRem(i as 0 | 1 | 2)} />)}
+          </View>
           <Button label="Ekle" icon="add" disabled={!title.trim() || !isValidISO(due) || !okTime} onPress={() => void add()} />
-          <Text style={tx(t, 'xs', t.c.muted)}>Teslimden bir gün önce 19:00'da hatırlatma gelir. "+ Çalışma bloğu" teslimden önceki ilk boş saate 75 dk blok ekler.</Text>
+          <Text style={tx(t, 'xs', t.c.muted)}>Seçtiğin zamanda hatırlatma gelir (Claude'un eklediği teslimlerde de). "+ Çalışma bloğu" teslimden önceki ilk boş saate 75 dk blok ekler.</Text>
         </View>
         {done.length ? <Pressable onPress={() => setShowDone(!showDone)}><Text style={tx(t, 'sm', t.c.muted)}>{showDone ? '▾' : '▸'} Teslim edilenler ({done.length})</Text></Pressable> : null}
         {showDone ? done.map(row) : null}

@@ -43,6 +43,8 @@ export interface Category { id: string; name: string; color: string }
 export interface Deadline {
   id: string; course: string; title: string; kind: 'ödev' | 'proje' | 'rapor' | 'sınav' | 'quiz';
   due: ISODate; time: string | null; done: boolean; notifId: string | null;
+  /** Özel hatırlatma zamanı 'YYYY-AA-GG SS:DD'; yoksa bir gün önce 19:00. */
+  remind?: string | null;
 }
 /** Not ortalaması için ders: değerlendirme kalemleri (ağırlık %, puan). */
 export interface GradeItem { name: string; weight: number; score: number | null }
@@ -623,7 +625,7 @@ export function importExtras(s: Record<string, unknown>) {
     // Kapak fotoğrafı cihazdaki dosyadır; yedekte yalnızca söz taşınır.
     covers: rec<MonthCover>(s.covers, (k, x) => /^\d{4}-\d{2}$/.test(k) && isObj(x)),
     deadlines: arr<Deadline>(s.deadlines, (x) => isStr(x.id) && isStr(x.title) && isValidISO(x.due))
-      .map((x) => ({ ...x, course: isStr(x.course) ? x.course : '', time: isStr(x.time) ? x.time : null, done: x.done === true, notifId: null })),
+      .map((x) => ({ ...x, course: isStr(x.course) ? x.course : '', time: isStr(x.time) ? x.time : null, done: x.done === true, notifId: null, remind: isStr(x.remind) ? x.remind : null })),
     grades: arr<CourseGrade>(s.grades, (x) => isStr(x.id) && isStr(x.name) && Array.isArray(x.items)),
   };
 }

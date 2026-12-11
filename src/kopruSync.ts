@@ -8,7 +8,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { Row, applyDeadlines, applyItems, deadlineRow, deadlineSig, entryRow, syncableEntry } from './lib/kopru';
+import { Row, applyDeadlines, applyItems, categoryRow, deadlineRow, deadlineSig, entryRow, gradeRow, recurrenceRow, syncableEntry } from './lib/kopru';
+import { addDays } from './lib/dates';
+import { APP_VERSION } from './brand';
 import { Store } from './lib/model';
 import { cancelReminder, scheduleReminder } from './notify';
 
@@ -67,6 +69,18 @@ let runner: (() => Promise<string>) | null = null;
 export function syncNow(): Promise<string> { return runner ? runner() : Promise.resolve('Uygulama hazır değil'); }
 
 class AuthError extends Error {}
+class HttpError extends Error { constructor(public code: number, public detail: string) { super(`sunucu ${code}: ${detail}`); } }
+
+/** Hatanın gerçek sebebi (zaman aşımı, ağ, 4xx/5xx…). */
+function explain(e: unknown): string {
+  if (e instanceof AuthError) return 'Token geçersiz (401) — Köprü ayarlarından yeniden gir';
+  if (e instanceof HttpError) return e.code >= 500 ? `Sunucu hatası (${e.code}); sonra yeniden denenecek` : `Sunucu isteği reddetti (${e.code}): ${e.detail}`;
+  const err = e as Error;
+  if (err?.name === 'AbortError') return 'Zaman aşımı: sunucu 20 sn içinde yanıt vermedi; sonra yeniden denenecek';
+  if (e instanceof TypeError && /network request failed/i.test(err.message)) return 'Ağ hatası: internet yok, adres bulunamadı ya da bağlantı kurulamadı';
+  if (e instanceof SyntaxError) return `Sunucu yanıtı okunamadı: ${err.message}`;
+  return `Hata: ${err?.message ?? String(e)}`;
+}
 
 async function http(method: 'GET' | 'POST', path: string, token: string, body?: unknown) {
   const ctl = new AbortController();
@@ -79,7 +93,7 @@ async function http(method: 'GET' | 'POST', path: string, token: string, body?: 
     });
     if (r.status === 401) throw new AuthError();
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`sunucu ${r.status}: ${j.error ?? ''}`);
+    if (!r.ok) throw new HttpError(r.status, String(j.error ?? ''));
     return j as { rows?: Row[]; more?: boolean; next?: string; ok?: boolean };
   } finally { clearTimeout(t); }
 }
@@ -91,15 +105,23 @@ export function useKopru(store: Store, update: (fn: (s: Store) => Store) => void
 
   useEffect(() => {
     const stampOf = (id: string) => P.sig[`d:${id}`]?.at ?? 0;
+    /** İçerik imzası değişince "updated" artar (bu kayıtlarda düzenleme zamanı tutulmuyor). */
+    const stamped = (key: string, sig: string) => {
+      const now = Date.now();
+      if (P.sig[key]?.s !== sig) P.sig[key] = { s: sig, at: Math.max(now, (P.sig[key]?.at ?? 0) + 1) };
+      return P.sig[key].at;
+    };
+    const none = async () => {};
 
     const tables: {
       path: string;
+      pushOnly?: boolean;
       local: () => Row[];
       apply: (rows: Row[]) => Promise<void>;
     }[] = [
       {
         path: 'defter/items',
-        local: () => ref.current.entries.filter(syncableEntry).map(entryRow),
+        local: () => ref.current.entries.filter(syncableEntry).map((e) => entryRow(e, ref.current.categories)),
         apply: async (rows) => {
           let res: ReturnType<typeof applyItems> | null = null;
           update((s) => { res = applyItems(s, rows); return res.store; });
@@ -127,14 +149,29 @@ export function useKopru(store: Store, update: (fn: (s: Store) => Store) => void
           update((s) => { res = applyDeadlines(s, rows, stampOf); return res.store; });
           const r = res as ReturnType<typeof applyDeadlines> | null;
           for (const id of r?.cancel ?? []) void cancelReminder(id);
-          // gelen satırların imzasını kaydet ki geri gönderilmesin
+          await new Promise((res) => setTimeout(res, 0));
+          // gelen satırların imzasını kaydet ki geri gönderilmesin; hatırlatmayı kur (özel zaman ya da bir gün önce 19:00)
           for (const row of rows) {
             const d = ref.current.deadlines.find((x) => x.id === row.id);
-            if (row.deleted) delete P.sig[`d:${row.id}`];
-            else if (d) P.sig[`d:${row.id}`] = { s: deadlineSig(d), at: Number(row.updated) };
+            if (row.deleted) { delete P.sig[`d:${row.id}`]; continue; }
+            if (!d) continue;
+            P.sig[`d:${row.id}`] = { s: deadlineSig(d), at: Number(row.updated) };
+            if (!d.done && !d.notifId) {
+              const [rd, rt] = d.remind ? d.remind.split(' ') : [addDays(d.due, -1), '19:00'];
+              const x = await scheduleReminder(rd as typeof d.due, rt, `${d.kind === 'sınav' ? 'Sınav' : 'Teslim'}: ${d.course ? d.course + ' – ' : ''}${d.title} (${d.due.slice(8)}.${d.due.slice(5, 7)})`).catch(() => null);
+              if (x && x.ok) update((s) => ({ ...s, deadlines: s.deadlines.map((y) => (y.id === d.id ? { ...y, notifId: x.id } : y)) }));
+            }
           }
         },
       },
+      // ---- salt okunur tablolar (Claude okur): kategoriler, ders programı/tekrarlar, not ortalaması
+      { path: 'defter/categories', pushOnly: true, apply: none,
+        local: () => ref.current.categories.map((c) => categoryRow(c, stamped(`c:${c.id}`, `${c.name}|${c.color}`))) },
+      { path: 'defter/recurrences', pushOnly: true, apply: none,
+        local: () => ref.current.recurrences.map((r) => recurrenceRow(r, ref.current.categories,
+          stamped(`r:${r.id}`, [r.text, r.rule, r.startDate, r.skipped.length, r.isTask, r.categoryId ?? ''].join('|')))) },
+      { path: 'defter/grades', pushOnly: true, apply: none,
+        local: () => ref.current.grades.map((g) => gradeRow(g, stamped(`g:${g.id}`, JSON.stringify([g.name, g.credit, g.retake, g.items])))) },
     ];
 
     const run = async (): Promise<string> => {
@@ -147,9 +184,9 @@ export function useKopru(store: Store, update: (fn: (s: Store) => Store) => void
       let pulled = 0, pushed = 0, deleted = 0, held = 0;
       try {
         for (const t of tables) {
-          // 1) çek
+          // 1) çek (salt okunur tablolarda yok)
           let cursor = P.cur[t.path] ?? '0';
-          for (let guard = 0; guard < 50; guard++) {
+          for (let guard = 0; guard < 50 && !t.pushOnly; guard++) {
             const r = await http('GET', `/api/${t.path}?since=${encodeURIComponent(cursor)}&limit=500`, token);
             const rows = r.rows ?? [];
             if (rows.length) {
@@ -184,10 +221,10 @@ export function useKopru(store: Store, update: (fn: (s: Store) => Store) => void
         const time = new Date().toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         P.status = [`${time} eşitlendi`, pulled ? `${pulled} geldi` : '', pushed ? `${pushed} gitti` : '', deleted ? `${deleted} silindi` : '',
           held ? `⚠ ${held} silme bekletildi (çok sayıda kayıp; veri sıfırlanmış olabilir)` : ''].filter(Boolean).join(' · ');
+        void http('POST', '/api/status', token, { app: 'defter', ok: true, version: APP_VERSION }).catch(() => {});
       } catch (e) {
-        P.status = e instanceof AuthError ? 'Token geçersiz (401) — Köprü ayarlarından yeniden gir'
-          : e instanceof TypeError || (e as Error)?.name === 'AbortError' ? 'Çevrimdışı ya da sunucuya ulaşılamadı; sonra yeniden denenecek'
-          : `Hata: ${(e as Error)?.message ?? e}`;
+        P.status = explain(e);
+        void http('POST', '/api/status', token, { app: 'defter', ok: false, error: P.status, version: APP_VERSION }).catch(() => {});
       } finally {
         busy = false; await save(); emit();
       }

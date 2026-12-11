@@ -43,3 +43,16 @@ test('Teslimler: ekleme ve tür doğrulama', () => {
   assert.equal(r.store.deadlines[0].kind, 'ödev');
   assert.equal(applyDeadlines(r.store, [{ id: 'd', updated: 5, title: 'eski', due: '2026-12-12' }], () => 10).store.deadlines[0].title, 'Ödev 3');
 });
+
+import { resolveCategory } from '../src/lib/kopru';
+test('Kategori adla çözülür; bilinmeyen ad yeni kategori olur', () => {
+  const s = emptyStore();
+  const okul = s.categories.find((c) => c.name === 'Okul')!;
+  assert.equal(entryRow(e({ categoryId: okul.id }), s.categories).category, 'Okul');
+  assert.equal(resolveCategory(s.categories, 'okul').id, okul.id);
+  assert.equal(resolveCategory(s.categories, 'OKUL').id, okul.id);
+  const r = resolveCategory(s.categories, 'Spor');
+  assert.equal(r.cats.length, s.categories.length + 1);
+  const applied = applyItems(s, [{ id: 'z', updated: 5, date: '2099-01-01', text: 'Antrenman', category: 'Spor' }]);
+  assert.equal(applied.store.categories.some((c) => c.name === 'Spor'), true);
+});
